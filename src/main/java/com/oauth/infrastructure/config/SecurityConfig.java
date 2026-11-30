@@ -17,8 +17,6 @@ import org.springframework.security.web.authentication.SavedRequestAwareAuthenti
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
-import org.springframework.web.filter.ForwardedHeaderFilter;
-import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configuration.OAuth2AuthorizationServerConfiguration;
 
 import org.springframework.web.cors.CorsConfiguration;
@@ -52,15 +50,6 @@ public class SecurityConfig {
                 firewall.setAllowBackSlash(false);
                 firewall.setAllowUrlEncodedDoubleSlash(false);
                 return firewall;
-        }
-
-        @Bean
-        @Order(0)
-        public FilterRegistrationBean<ForwardedHeaderFilter> forwardedHeaderFilter() {
-                FilterRegistrationBean<ForwardedHeaderFilter> registration = new FilterRegistrationBean<>();
-                registration.setFilter(new ForwardedHeaderFilter());
-                registration.setOrder(0);
-                return registration;
         }
 
         @Bean
