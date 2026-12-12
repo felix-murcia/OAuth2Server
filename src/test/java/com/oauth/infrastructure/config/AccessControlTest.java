@@ -92,6 +92,17 @@ class AccessControlTest {
     }
 
     @Test
+    void unusedScopesCannotBeRequested() throws Exception {
+        login(user.getUsername(), asOwn());
+
+        for (var scope : new String[] { "read", "write" }) {
+            var target = location(authorize(own, scope));
+
+            assertTrue(target.contains("error=invalid_scope"), target);
+        }
+    }
+
+    @Test
     void memberGetsACodeForItsApplication() throws Exception {
         login(user.getUsername(), asOwn());
 
@@ -110,7 +121,7 @@ class AccessControlTest {
         login(user.getUsername(), asOwn());
 
         for (var pkce : new String[] { "", "&code_challenge=" + VERIFIER + "&code_challenge_method=plain" }) {
-            var answer = location(send(request(authorizePath(own, "read") + pkce)));
+            var answer = location(send(request(authorizePath(own, "openid") + pkce)));
 
             assertTrue(answer.startsWith(callback(own) + "?error=invalid_request"), answer);
         }
@@ -452,7 +463,7 @@ class AccessControlTest {
     }
 
     private HttpResponse<String> authorize(String app) throws Exception {
-        return authorize(app, "read");
+        return authorize(app, "openid");
     }
 
     private HttpResponse<String> authorize(String app, String scope) throws Exception {
