@@ -65,7 +65,6 @@ public class JpaRegisteredClientRepository implements RegisteredClientRepository
                 .clientSecret(app.getClientSecret())
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
-                .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
                 .scope("openid")
                 .scope("profile")
                 .scope("email")

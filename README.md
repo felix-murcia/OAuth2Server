@@ -193,16 +193,6 @@ curl -X POST http://localhost:8080/oauth2/token \
 }
 ```
 
-### Flujo Client Credentials (M2M)
-
-Sin usuario, solo para comunicación entre servicios:
-
-```bash
-curl -X POST http://localhost:8080/oauth2/token \
-  -u "mi-aplicacion:mi-secreto-seguro" \
-  -d "grant_type=client_credentials"
-```
-
 ---
 
 ## 🐳 Docker Compose
