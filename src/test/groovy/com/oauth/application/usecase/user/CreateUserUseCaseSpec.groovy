@@ -3,6 +3,7 @@ package com.oauth.application.usecase.user
 import com.oauth.domain.UserDomain
 import com.oauth.application.out.persistence.CreateUserRepositoryPort
 import com.oauth.application.service.CreateUserService
+import com.oauth.application.out.security.PasswordEncoderPort
 import spock.lang.Specification
 import java.time.Instant
 
@@ -13,7 +14,10 @@ class CreateUserUseCaseSpec extends Specification {
 
     def setup() {
         createUserRepositoryPort = Mock(CreateUserRepositoryPort)
-        createUserService = new CreateUserService(createUserRepositoryPort)
+        PasswordEncoderPort passwordEncoder = Stub(PasswordEncoderPort) {
+            encode(_) >> '{bcrypt}hash'
+        }
+        createUserService = new CreateUserService(createUserRepositoryPort, passwordEncoder)
     }
 
     def 'execute creates user and returns UserDomain'() {
@@ -25,7 +29,7 @@ class CreateUserUseCaseSpec extends Specification {
         def result = createUserService.execute(user)
 
         then:
-        1 * createUserRepositoryPort.save(user) >> savedUser
+        1 * createUserRepositoryPort.save({ it.password() == '{bcrypt}hash' }) >> savedUser
         result.id() == 1L
         result.username() == 'testuser'
     }
@@ -38,7 +42,7 @@ class CreateUserUseCaseSpec extends Specification {
         createUserService.execute(user)
 
         then:
-        1 * createUserRepositoryPort.save(user) >> { throw new RuntimeException('Duplicate') }
+        1 * createUserRepositoryPort.save(_) >> { throw new RuntimeException('Duplicate') }
         def ex = thrown(RuntimeException)
         ex.message == 'Duplicate'
     }

@@ -132,6 +132,18 @@ class AccessControlTest {
         assertTrue(users.findByUsername(name).isEmpty());
     }
 
+    @Test
+    void administratorCreatesUsersWithEncodedPasswords() throws Exception {
+        var adminRole = roles.findByName("ROLE_ADMIN")
+                .orElseGet(() -> roles.save(new RoleJpaEntity("ROLE_ADMIN", "admin")));
+        var admin = newUser("admin-" + UUID.randomUUID().toString().substring(0, 8), Set.of(adminRole));
+        login(admin.getUsername(), "");
+        var name = "new-" + UUID.randomUUID().toString().substring(0, 8);
+
+        assertEquals(200, createUser(name).statusCode());
+        assertTrue(encoder.matches(PASSWORD, users.findByUsername(name).orElseThrow().getPassword()));
+    }
+
     private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {
         return users.save(new UserJpaEntity(name, name + "@example.test", encoder.encode(PASSWORD), name, true,
                 new HashSet<>(userRoles), LocalDateTime.now(), LocalDateTime.now()));
