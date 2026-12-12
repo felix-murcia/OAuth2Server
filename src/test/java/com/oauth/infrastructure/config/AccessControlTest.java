@@ -103,6 +103,26 @@ class AccessControlTest {
     }
 
     @Test
+    void refreshStopsThirtyDaysAfterSigningIn() throws Exception {
+        var recent = refresh(signedInDaysAgo(29));
+        var old = refresh(signedInDaysAgo(31));
+
+        assertEquals(200, recent.statusCode(), recent.body());
+        assertEquals(400, old.statusCode(), old.body());
+        assertTrue(old.body().contains("invalid_grant"), old.body());
+        assertTrue(trail(user.getUsername()).contains("TOKEN_DENIED|" + own + "|refresh_token"));
+    }
+
+    private String signedInDaysAgo(int days) throws Exception {
+        cookies.getCookieStore().removeAll();
+        var refreshToken = obtainRefreshToken();
+        jdbc.update("UPDATE oauth2_authorization SET authorization_code_issued_at = ? WHERE principal_name = ?",
+                java.sql.Timestamp.from(java.time.Instant.now().minus(java.time.Duration.ofDays(days))),
+                user.getUsername());
+        return refreshToken;
+    }
+
+    @Test
     void memberGetsACodeForItsApplication() throws Exception {
         login(user.getUsername(), asOwn());
 
