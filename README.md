@@ -148,6 +148,8 @@ Al arrancar la aplicación, Flyway aplica la migración y el cliente queda regis
 
 ### Flujo Authorization Code
 
+PKCE con `S256` es obligatorio: sin `code_challenge`, `/oauth2/authorize` responde `invalid_request`. El cliente debe generar además un `state` aleatorio, ligarlo al navegador y validarlo en el retorno.
+
 **1. Redirige al usuario a:**
 
 ```
