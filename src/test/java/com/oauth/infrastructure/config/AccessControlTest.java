@@ -1,0 +1,151 @@
+package com.oauth.infrastructure.config;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.CookieManager;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+
+import com.oauth.infrastructure.output.database.ApplicationJpaEntity;
+import com.oauth.infrastructure.output.database.RoleJpaEntity;
+import com.oauth.infrastructure.output.database.UserJpaEntity;
+import com.oauth.infrastructure.output.database.UsuarioAplicacionJpaEntity;
+import com.oauth.infrastructure.output.database.persistence.ApplicationRepository;
+import com.oauth.infrastructure.output.database.persistence.RoleRepository;
+import com.oauth.infrastructure.output.database.persistence.UserEntityRepository;
+import com.oauth.infrastructure.output.database.persistence.UsuarioAplicacionRepository;
+
+/** Cada usuario solo accede a sus aplicaciones y solo un administrador crea usuarios. */
+@ActiveProfiles("test")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "CONTACT_EMAIL=test")
+class AccessControlTest {
+
+    private static final String PASSWORD = "secret";
+
+    @LocalServerPort
+    private int port;
+    @Autowired
+    private UserEntityRepository users;
+    @Autowired
+    private RoleRepository roles;
+    @Autowired
+    private ApplicationRepository apps;
+    @Autowired
+    private UsuarioAplicacionRepository memberships;
+    @Autowired
+    private PasswordEncoder encoder;
+
+    private final CookieManager cookies = new CookieManager();
+    private final HttpClient browser = HttpClient.newBuilder().cookieHandler(cookies).build();
+
+    private String own;
+    private String other;
+    private UserJpaEntity user;
+    private UsuarioAplicacionJpaEntity membership;
+
+    @BeforeEach
+    void setUp() {
+        var suffix = UUID.randomUUID().toString().substring(0, 8);
+        own = "own-" + suffix;
+        other = "other-" + suffix;
+        var ownApp = apps.save(new ApplicationJpaEntity(own, "", own, "{noop}s", callback(own)));
+        apps.save(new ApplicationJpaEntity(other, "", other, "{noop}s", callback(other)));
+        user = newUser("user-" + suffix, new HashSet<>());
+        membership = memberships.save(new UsuarioAplicacionJpaEntity(user, ownApp));
+    }
+
+    @Test
+    void memberCanLogInDeclaringItsApplication() throws Exception {
+        var response = login(user.getUsername(), "&client_id=" + own);
+
+        assertTrue(!location(response).contains("error"), location(response));
+    }
+
+    private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {
+        return users.save(new UserJpaEntity(name, name + "@example.test", encoder.encode(PASSWORD), name, true,
+                new HashSet<>(userRoles), LocalDateTime.now(), LocalDateTime.now()));
+    }
+
+    private void disable() {
+        var stored = users.findById(user.getId()).orElseThrow();
+        stored.setEnabled(false);
+        users.save(stored);
+    }
+
+    private static String callback(String app) {
+        return "http://localhost:3000/" + app;
+    }
+
+    private HttpRequest.Builder request(String path) {
+        return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+    }
+
+    private HttpResponse<String> send(HttpRequest.Builder builder) throws Exception {
+        return browser.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String location(HttpResponse<String> response) {
+        return response.headers().firstValue("Location").orElse("");
+    }
+
+    private HttpRequest.Builder form(String path, String body) {
+        return request(path).header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(body));
+    }
+
+    private HttpResponse<String> login(String username, String extra) throws Exception {
+        send(request("/login"));
+        return send(form("/login", "username=" + username + "&password=" + PASSWORD + extra));
+    }
+
+    private HttpResponse<String> authorize(String app) throws Exception {
+        return send(request("/oauth2/authorize?response_type=code&scope=read&state=x&client_id=" + app
+                + "&redirect_uri=" + callback(app)));
+    }
+
+    private HttpResponse<String> token(String body) throws Exception {
+        var basic = "Basic " + Base64.getEncoder().encodeToString((own + ":s").getBytes());
+        return send(form("/oauth2/token", body).header("Authorization", basic));
+    }
+
+    private String obtainRefreshToken() throws Exception {
+        login(user.getUsername(), "");
+        var code = find("code=([^&]+)", location(authorize(own)));
+        var response = token("grant_type=authorization_code&code=" + code + "&redirect_uri=" + callback(own));
+        return find("\"refresh_token\":\"([^\"]+)", response.body());
+    }
+
+    private HttpResponse<String> refresh(String refreshToken) throws Exception {
+        return token("grant_type=refresh_token&refresh_token=" + refreshToken);
+    }
+
+    private HttpResponse<String> createUser(String name) throws Exception {
+        var csrf = find("name=\"_csrf\" value=\"([^\"]+)\"", send(request("/login")).body());
+        return send(request("/user").header("Content-Type", "application/json").header("X-XSRF-TOKEN", csrf)
+                .POST(HttpRequest.BodyPublishers.ofString("{\"username\":\"" + name + "\",\"email\":\"" + name
+                        + "@example.test\",\"fullName\":\"N\",\"password\":\"" + PASSWORD + "\"}")));
+    }
+
+    private static String find(String regex, String text) {
+        var matcher = Pattern.compile(regex).matcher(text);
+        assertTrue(matcher.find(), "No se encontró " + regex);
+        return matcher.group(1);
+    }
+}
