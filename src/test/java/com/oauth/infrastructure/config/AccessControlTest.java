@@ -167,6 +167,14 @@ class AccessControlTest {
     }
 
     @Test
+    void aFailedLoginLogsOneLineWithoutStackTrace(CapturedOutput output) throws Exception {
+        loginWith(user.getUsername(), "otra-clave", asOwn());
+
+        assertTrue(output.getAll().contains("Login fallido: Invalid credentials"), "falta el mensaje");
+        assertTrue(!output.getAll().contains("\tat "), "el log lleva la traza");
+    }
+
+    @Test
     void memberGetsACodeForItsApplication() throws Exception {
         login(user.getUsername(), asOwn());
 

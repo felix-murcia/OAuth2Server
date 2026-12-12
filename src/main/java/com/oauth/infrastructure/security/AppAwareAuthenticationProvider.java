@@ -96,6 +96,11 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
             limiter.failed(attemptKey);
             audit.record(Event.LOGIN_FAILED, null, application, "usuario desconocido");
             throw new BadCredentialsException("Invalid credentials");
+        } catch (BadCredentialsException e) {
+            limiter.failed(attemptKey);
+            audit.record(Event.LOGIN_FAILED, username, application, null);
+            log.warn("Login fallido: {}", e.getMessage());
+            throw e;
         } catch (Exception e) {
             limiter.failed(attemptKey);
             audit.record(Event.LOGIN_FAILED, username, application, null);
