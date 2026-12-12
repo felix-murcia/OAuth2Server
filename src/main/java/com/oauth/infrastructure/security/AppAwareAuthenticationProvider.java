@@ -22,6 +22,7 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
 
     private final CustomUserDetailsService userDetailsService;
     private final PasswordEncoder passwordEncoder;
+    private final String decoyHash;
 
     private final LoginAttemptLimiter limiter;
     private final AccessAudit audit;
@@ -35,6 +36,7 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
         this.audit = audit;
         this.userDetailsService = userDetailsService;
         this.passwordEncoder = passwordEncoder;
+        this.decoyHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
     }
 
     @Override
@@ -89,6 +91,8 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
             return authenticatedToken;
 
         } catch (UsernameNotFoundException e) {
+            // Comparar igualmente: responder antes delataría que el usuario no existe
+            passwordEncoder.matches(password, decoyHash);
             limiter.failed(attemptKey);
             audit.record(Event.LOGIN_FAILED, null, application, "usuario desconocido");
             throw new BadCredentialsException("Invalid credentials");
