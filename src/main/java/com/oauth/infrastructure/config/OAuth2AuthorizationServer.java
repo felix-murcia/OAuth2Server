@@ -9,7 +9,6 @@ import com.oauth.infrastructure.output.database.persistence.ApplicationRepositor
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
@@ -34,9 +33,8 @@ public class OAuth2AuthorizationServer {
     }
 
     @Bean
-    public RegisteredClientRepository registeredClientRepository(ApplicationRepository applicationRepository,
-            PasswordEncoder passwordEncoder) {
-        return new JpaRegisteredClientRepository(applicationRepository, passwordEncoder,
+    public RegisteredClientRepository registeredClientRepository(ApplicationRepository applicationRepository) {
+        return new JpaRegisteredClientRepository(applicationRepository,
                 accessTokenValiditySeconds, refreshTokenValiditySeconds);
     }
 

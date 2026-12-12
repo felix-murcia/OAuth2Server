@@ -74,9 +74,21 @@ class AccessControlTest {
         var suffix = UUID.randomUUID().toString().substring(0, 8);
         own = "own-" + suffix;
         other = "other-" + suffix;
-        ownApp = apps.save(new ApplicationJpaEntity(own, "", own, "{noop}s", callback(own)));
-        otherApp = apps.save(new ApplicationJpaEntity(other, "", other, "{noop}s", callback(other)));
+        ownApp = apps.save(new ApplicationJpaEntity(own, "", own, encoder.encode("s"), callback(own)));
+        otherApp = apps.save(new ApplicationJpaEntity(other, "", other, encoder.encode("s"), callback(other)));
         user = member("user-" + suffix, ownApp, PASSWORD);
+    }
+
+    @Test
+    void secretStoredInPlainTextDoesNotAuthenticate() throws Exception {
+        assertEquals(200, token("grant_type=client_credentials").statusCode());
+
+        for (var plain : new String[] { "{noop}s", "s" }) {
+            ownApp.setClientSecret(plain);
+            ownApp = apps.save(ownApp);
+
+            assertEquals(401, token("grant_type=client_credentials").statusCode(), plain);
+        }
     }
 
     @Test
