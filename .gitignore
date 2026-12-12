@@ -76,8 +76,6 @@ entrypoint.sh
 ### Docker ###
 .dockerignore
 Dockerfile
-!Dockerfile.prod
-!Dockerfile.dev
 
 ### Bases de datos y migraciones ###
 src/main/resources/data.sql
@@ -93,3 +91,16 @@ Dockerfile.prod
 
 CLAUDE.md
 .claude/
+
+### Interno: documentación, desarrollo y despliegue (no se publica) ###
+doc/
+PROJECT_INFO.md
+scripts/
+k8s/
+run_dev.sh
+run_prod.sh
+docker-compose*.yml
+Dockerfile*
+!.github/
+.kilo/
+logs/

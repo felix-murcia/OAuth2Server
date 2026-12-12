@@ -71,12 +71,12 @@ Al iniciar por primera vez, se crea un usuario administrador:
 | Campo | Valor |
 |-------|-------|
 | Usuario | admin |
-| Contraseña | admin123 |
+| Contraseña | (definida en tu instalación) |
 
 ### Probar que funciona
 
 1. Abre http://localhost:8080/login
-2. Inicia sesión con **admin / admin123**
+2. Inicia sesión con **las credenciales del administrador**
 3. Verás la página de consentimiento OAuth2
 
 ---
@@ -91,7 +91,7 @@ El archivo `docker-compose.yml` configura automáticamente:
 - PostgreSQL en el puerto 5432
 - Base de datos: `oauth2_dev`
 - Usuario: `oauth2_user`
-- Contraseña: `oauth2_dev_password`
+- Contraseña: `(definida en tu `.env`)`
 
 ### Producción
 
@@ -108,7 +108,7 @@ Consulta `docker-compose.prod.yml` para la configuración de producción.
 | `SERVER_PORT` | Puerto de la aplicación | 8080 |
 | `SPRING_DATASOURCE_URL` | URL de PostgreSQL | jdbc:postgresql://postgres:5432/oauth2_dev |
 | `SPRING_DATASOURCE_USERNAME` | Usuario de BD | oauth2_user |
-| `SPRING_DATASOURCE_PASSWORD` | Contraseña de BD | oauth2_dev_password |
+| `SPRING_DATASOURCE_PASSWORD` | Contraseña de BD | (definida en tu `.env`) |
 | `ISSUER_URL` | URL pública del servidor | https://auth.midominio.com |
 | `CORS_ALLOWED_ORIGINS` | Orígenes permitidos para CORS | http://localhost:3000 |
 
@@ -251,7 +251,7 @@ mvn verify
 
 **No puedo iniciar sesión**
 - Verifica que el usuario existe en la base de datos
-- Prueba con las credenciales por defecto: admin / admin123
+- Prueba con las credenciales por defecto: las credenciales del administrador
 
 **Error de redirect_uri**
 - Asegúrate de que la URL de callback en la petición coincide exactamente con la registrada en la tabla `applications`
@@ -259,14 +259,6 @@ mvn verify
 **Error de conexión a PostgreSQL**
 - Verifica que el contenedor de PostgreSQL está corriendo
 - Comprueba las credenciales en las variables de entorno
-
----
-
-## Documentación extendida
-- [COMMANDS](doc/COMMANDS.md)
-- [ENDPOINTS](doc/ENDPOINTS.md)
-- [MANUAL](doc/MANUAL.md)
-- [REGISTRAR APLICACIÓN](doc/REGSITRAR_NUEVA_APLICACION.md)
 
 ---
 
