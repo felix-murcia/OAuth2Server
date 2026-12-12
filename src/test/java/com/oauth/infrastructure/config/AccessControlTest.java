@@ -296,7 +296,9 @@ class AccessControlTest {
         var trail = trail(user.getUsername());
         assertTrue(trail.contains("LOGIN_FAILED|" + own + "|null"), trail.toString());
         assertTrue(trail.contains("ACCESS_DENIED|" + own + "|null"), trail.toString());
-        assertTrue(trail.contains("TOKEN_DENIED|" + own + "|refresh_token"), trail.toString());
+        // Con PostgreSQL el trigger ya había anulado el token; H2 no tiene triggers y lo rechaza al usarlo
+        assertTrue(trail.contains("TOKENS_REVOKED|" + own + "|null")
+                || trail.contains("TOKEN_DENIED|" + own + "|refresh_token"), trail.toString());
     }
 
     @Test
@@ -346,7 +348,9 @@ class AccessControlTest {
 
     private java.util.List<String> trail(String username) {
         return audit.findByUsernameOrderById(username).stream().map(entry -> {
-            assertTrue(entry.getOccurredAt() != null && entry.getIp() != null, "sin fecha o IP");
+            // La revocación la anota la base de datos, que no conoce la IP
+            assertTrue(entry.getOccurredAt() != null
+                    && (entry.getIp() != null || entry.getEvent().equals("TOKENS_REVOKED")), "sin fecha o IP");
             return entry.getEvent() + "|" + entry.getClientId() + "|" + entry.getDetail();
         }).toList();
     }
