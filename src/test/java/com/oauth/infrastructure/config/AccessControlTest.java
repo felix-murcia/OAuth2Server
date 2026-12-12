@@ -41,7 +41,9 @@ import com.oauth.infrastructure.output.database.persistence.UserEntityRepository
 /** Cada usuario solo accede a sus aplicaciones y solo un administrador crea usuarios. */
 @ExtendWith(OutputCaptureExtension.class)
 @ActiveProfiles("test")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "CONTACT_EMAIL=test")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = { "CONTACT_EMAIL=test",
+        // El nivel de producción; la CI activa DEBUG
+        "logging.level.org.springframework.security=INFO" })
 class AccessControlTest {
 
     private static final String PASSWORD = "secret-12";
