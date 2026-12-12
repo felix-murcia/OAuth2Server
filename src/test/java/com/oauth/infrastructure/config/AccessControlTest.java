@@ -152,6 +152,13 @@ class AccessControlTest {
     }
 
     @Test
+    void suspiciousPathsAreRejected() throws Exception {
+        for (var path : new String[] { "/login;x=1", "/login%25" }) {
+            assertEquals(400, send(request(path)).statusCode(), path);
+        }
+    }
+
+    @Test
     void memberGetsACodeForItsApplication() throws Exception {
         login(user.getUsername(), asOwn());
 
