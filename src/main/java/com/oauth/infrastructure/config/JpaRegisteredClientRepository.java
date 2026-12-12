@@ -4,7 +4,6 @@ import com.oauth.infrastructure.output.database.persistence.ApplicationRepositor
 import com.oauth.infrastructure.output.database.ApplicationJpaEntity;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
@@ -17,16 +16,13 @@ import java.time.Duration;
 public class JpaRegisteredClientRepository implements RegisteredClientRepository {
 
     private final ApplicationRepository applicationRepository;
-    private final PasswordEncoder passwordEncoder;
     private final int accessTokenValiditySeconds;
     private final int refreshTokenValiditySeconds;
 
     public JpaRegisteredClientRepository(ApplicationRepository applicationRepository,
-            PasswordEncoder passwordEncoder,
             int accessTokenValiditySeconds,
             int refreshTokenValiditySeconds) {
         this.applicationRepository = applicationRepository;
-        this.passwordEncoder = passwordEncoder;
         this.accessTokenValiditySeconds = accessTokenValiditySeconds;
         this.refreshTokenValiditySeconds = refreshTokenValiditySeconds;
     }
@@ -40,6 +36,7 @@ public class JpaRegisteredClientRepository implements RegisteredClientRepository
     @Override
     public RegisteredClient findById(String id) {
         return applicationRepository.findByClientId(id)
+                .filter(this::hasHashedSecret)
                 .map(this::toRegisteredClient)
                 .orElse(null);
     }
@@ -47,19 +44,25 @@ public class JpaRegisteredClientRepository implements RegisteredClientRepository
     @Override
     public RegisteredClient findByClientId(String clientId) {
         return applicationRepository.findByClientId(clientId)
+                .filter(this::hasHashedSecret)
                 .map(this::toRegisteredClient)
                 .orElse(null);
     }
 
-    private RegisteredClient toRegisteredClient(ApplicationJpaEntity app) {
-        String encodedSecret = app.getClientSecret();
-        if (!encodedSecret.startsWith("{")) {
-            encodedSecret = passwordEncoder.encode(encodedSecret);
+    // Un cliente con el secreto sin cifrar se trata como inexistente
+    private boolean hasHashedSecret(ApplicationJpaEntity app) {
+        var hashed = app.getClientSecret().startsWith("{bcrypt}");
+        if (!hashed) {
+            log.warn("La aplicación '{}' no tiene el secreto cifrado con BCrypt y se ignora", app.getClientId());
         }
+        return hashed;
+    }
+
+    private RegisteredClient toRegisteredClient(ApplicationJpaEntity app) {
 
         var builder = RegisteredClient.withId(app.getClientId())
                 .clientId(app.getClientId())
-                .clientSecret(encodedSecret)
+                .clientSecret(app.getClientSecret())
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
                 .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)

@@ -130,7 +130,7 @@ INSERT INTO applications (name, client_id, client_secret, redirect_uri, descript
 VALUES (
     'mi-app',
     'mi-app',
-    '{bcrypt}$2a$10$...',   -- secreto hasheado con BCrypt, o {noop}secreto-en-texto-plano para desarrollo
+    '{bcrypt}$2a$10$...',   -- secreto hasheado con BCrypt; sin cifrar no se acepta
     'https://miapp.com/oauth/callback',
     'Mi nueva aplicación'
 );
