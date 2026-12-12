@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.validation.Valid;
+
 import com.oauth.application.in.CreateUserUseCase;
 import com.oauth.application.in.GetUserUseCase;
 import com.oauth.infrastructure.input.rest.dto.CreateUserDto;
@@ -30,7 +32,7 @@ public class UserController {
     }
 
     @PostMapping
-    public GetUserDto nuevoUsuario(@RequestBody CreateUserDto newUser) {
+    public GetUserDto nuevoUsuario(@Valid @RequestBody CreateUserDto newUser) {
         var user = userDtoMapper.toUserDomain(newUser);
         var result = createUserUseCase.execute(user);
         return userDtoMapper.toGetUserDto(result);
