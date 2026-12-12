@@ -51,6 +51,12 @@ public class CustomUserDetailsService implements UserDetailsService {
                 return toUserDetails(userDomain);
         }
 
+        /** El usuario sigue habilitado y dado de alta en la aplicación. */
+        public boolean canAccess(String username, String applicationClientId) {
+                return getUserUseCase.findByUsername(username).map(UserDomain::enabled).orElse(false)
+                                && isUserRegisteredInApplication(username, applicationClientId);
+        }
+
         public boolean isUserRegisteredInApplication(String username, String applicationClientId) {
                 var userDomain = getUserUseCase.findByUsername(username)
                                 .orElse(null);
