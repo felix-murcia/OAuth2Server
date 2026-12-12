@@ -262,6 +262,10 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.4</version>
                 <configuration>
+                    <environmentVariables>
+                        <!-- SecurityConfig la exige al arrancar el contexto en pruebas -->
+                        <CORS_ALLOWED_ORIGINS>http://localhost</CORS_ALLOWED_ORIGINS>
+                    </environmentVariables>
                     <includes>
                         <include>**/*Spec.java</include>
                         <include>**/*Test.java</include>
