@@ -10,6 +10,7 @@ application-secrets.properties
 .env
 *.log
 *.sql
+!src/main/resources/db/migration/*.sql
 
 ### STS ###
 .apt_generated
