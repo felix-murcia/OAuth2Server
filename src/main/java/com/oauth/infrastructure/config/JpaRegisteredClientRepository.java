@@ -69,8 +69,6 @@ public class JpaRegisteredClientRepository implements RegisteredClientRepository
                 .scope("openid")
                 .scope("profile")
                 .scope("email")
-                .scope("read")
-                .scope("write")
                 .clientSettings(ClientSettings.builder()
                         .requireAuthorizationConsent(false)
                         .requireProofKey(true)

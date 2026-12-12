@@ -157,7 +157,7 @@ http://localhost:8080/oauth2/authorize?
   response_type=code&
   client_id=mi-aplicacion&
   redirect_uri=http://localhost:3000/callback&
-  scope=openid%20profile%20read%20write&
+  scope=openid%20profile%20email&
   state=texto-aleatorio
 ```
 
@@ -187,7 +187,7 @@ curl -X POST http://localhost:8080/oauth2/token \
   "token_type": "Bearer",
   "expires_in": 86400,
   "refresh_token": "abc...",
-  "scope": "openid profile read write"
+  "scope": "openid profile email"
 }
 ```
 
@@ -198,8 +198,7 @@ Sin usuario, solo para comunicación entre servicios:
 ```bash
 curl -X POST http://localhost:8080/oauth2/token \
   -u "mi-aplicacion:mi-secreto-seguro" \
-  -d "grant_type=client_credentials" \
-  -d "scope=read write"
+  -d "grant_type=client_credentials"
 ```
 
 ---
