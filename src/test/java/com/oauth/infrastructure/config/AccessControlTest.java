@@ -21,7 +21,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.test.context.ActiveProfiles;
 
 import com.oauth.infrastructure.output.database.ApplicationJpaEntity;
@@ -52,6 +55,10 @@ class AccessControlTest {
     private PasswordEncoder encoder;
     @Autowired
     private AccessAuditRepository audit;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private RegisteredClientRepository clients;
 
     private final CookieManager cookies = new CookieManager();
     private final HttpClient browser = HttpClient.newBuilder().cookieHandler(cookies).build();
@@ -130,6 +137,16 @@ class AccessControlTest {
         var refreshToken = obtainRefreshToken();
 
         assertEquals(200, refresh(refreshToken).statusCode());
+    }
+
+    @Test
+    void authorizationsAreStoredInTheDatabase() throws Exception {
+        var refreshToken = obtainRefreshToken();
+
+        var stored = new PersistentAuthorizations().authorizationService(jdbc, clients)
+                .findByToken(refreshToken, OAuth2TokenType.REFRESH_TOKEN);
+
+        assertTrue(stored != null && stored.getPrincipalName().equals(user.getUsername()), "no está en la base");
     }
 
     @Test
