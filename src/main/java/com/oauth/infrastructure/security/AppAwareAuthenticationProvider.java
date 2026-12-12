@@ -23,9 +23,13 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
     private final CustomUserDetailsService userDetailsService;
     private final PasswordEncoder passwordEncoder;
 
+    private final LoginAttemptLimiter limiter;
+
     public AppAwareAuthenticationProvider(
             CustomUserDetailsService userDetailsService,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            LoginAttemptLimiter limiter) {
+        this.limiter = limiter;
         this.userDetailsService = userDetailsService;
         this.passwordEncoder = passwordEncoder;
     }
@@ -52,6 +56,13 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
         // ========== EXTRACCIÓN DE CLIENT_ID ==========
         var application = extractClientId(authentication);
 
+        var ip = details instanceof ApplicationDetailsDTO appDetails ? appDetails.remoteAddress() : "";
+        var attemptKey = username.toLowerCase(java.util.Locale.ROOT) + "|" + ip;
+        if (limiter.isBlocked(attemptKey)) {
+            log.warn("Login bloqueado por exceso de intentos desde {}", ip);
+            throw new BadCredentialsException("Invalid credentials");
+        }
+
         try {
             // ========== BÚSQUEDA DE USUARIO ==========
             UserDetails user;
@@ -76,6 +87,8 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
                 throw new BadCredentialsException("Invalid credentials");
             }
 
+            limiter.succeeded(attemptKey);
+
             var authenticatedToken = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
             authenticatedToken.setDetails(authentication.getDetails());
 
@@ -84,9 +97,11 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
             return authenticatedToken;
 
         } catch (UsernameNotFoundException e) {
+            limiter.failed(attemptKey);
             log.error("Usuario no encontrado: '{}' para aplicación: '{}' - {}", username, application, e.getMessage());
             throw new BadCredentialsException("Invalid credentials");
         } catch (Exception e) {
+            limiter.failed(attemptKey);
             log.error("Error inesperado durante autenticación: {}", e.getMessage(), e);
             throw new BadCredentialsException("Authentication failed: " + e.getMessage());
         }

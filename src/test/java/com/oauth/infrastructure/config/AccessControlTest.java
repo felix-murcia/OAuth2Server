@@ -195,6 +195,16 @@ class AccessControlTest {
         assertTrue(location(authorize(own)).contains("/login"));
     }
 
+    @Test
+    void repeatedFailuresBlockTheLogin() throws Exception {
+        for (var i = 0; i < 5; i++) {
+            var csrf = find("name=\"_csrf\" value=\"([^\"]+)\"", send(request("/login")).body());
+            send(form("/login", "username=" + user.getUsername() + "&password=mala&_csrf=" + csrf));
+        }
+
+        assertTrue(location(login(user.getUsername(), "")).endsWith("/login?error"));
+    }
+
     private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {
         return users.save(new UserJpaEntity(name, name + "@example.test", encoder.encode(PASSWORD), name, true,
                 new HashSet<>(userRoles), LocalDateTime.now(), LocalDateTime.now()));
