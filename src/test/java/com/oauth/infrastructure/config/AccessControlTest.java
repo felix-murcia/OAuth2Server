@@ -27,6 +27,7 @@ import com.oauth.infrastructure.output.database.ApplicationJpaEntity;
 import com.oauth.infrastructure.output.database.RoleJpaEntity;
 import com.oauth.infrastructure.output.database.UserJpaEntity;
 import com.oauth.infrastructure.output.database.UsuarioAplicacionJpaEntity;
+import com.oauth.infrastructure.output.database.persistence.AccessAuditRepository;
 import com.oauth.infrastructure.output.database.persistence.ApplicationRepository;
 import com.oauth.infrastructure.output.database.persistence.RoleRepository;
 import com.oauth.infrastructure.output.database.persistence.UserEntityRepository;
@@ -51,6 +52,8 @@ class AccessControlTest {
     private UsuarioAplicacionRepository memberships;
     @Autowired
     private PasswordEncoder encoder;
+    @Autowired
+    private AccessAuditRepository audit;
 
     private final CookieManager cookies = new CookieManager();
     private final HttpClient browser = HttpClient.newBuilder().cookieHandler(cookies).build();
@@ -228,6 +231,40 @@ class AccessControlTest {
                 assertTrue(location(response).endsWith("/login?error"), location(response));
             }
         }
+    }
+
+    @Test
+    void grantedAccessLeavesATrail() throws Exception {
+        var refreshToken = obtainRefreshToken();
+        refresh(refreshToken);
+        var csrf = find("name=\"_csrf\" value=\"([^\"]+)\"", send(request("/login")).body());
+        send(form("/logout", "_csrf=" + csrf));
+
+        assertEquals(java.util.List.of("LOGIN_OK|null|null", "ACCESS_GRANTED|" + own + "|null",
+                "TOKEN_ISSUED|" + own + "|authorization_code", "TOKEN_ISSUED|" + own + "|refresh_token",
+                "LOGOUT|null|null"), trail(user.getUsername()));
+    }
+
+    @Test
+    void refusedAccessLeavesATrail() throws Exception {
+        var csrf = find("name=\"_csrf\" value=\"([^\"]+)\"", send(request("/login")).body());
+        send(form("/login", "username=" + user.getUsername() + "&password=mala&_csrf=" + csrf));
+        var refreshToken = obtainRefreshToken();
+        authorize(other);
+        disable();
+        refresh(refreshToken);
+
+        var trail = trail(user.getUsername());
+        assertTrue(trail.contains("LOGIN_FAILED|null|null"), trail.toString());
+        assertTrue(trail.contains("ACCESS_DENIED|" + other + "|null"), trail.toString());
+        assertTrue(trail.contains("TOKEN_DENIED|" + own + "|refresh_token"), trail.toString());
+    }
+
+    private java.util.List<String> trail(String username) {
+        return audit.findByUsernameOrderById(username).stream().map(entry -> {
+            assertTrue(entry.getOccurredAt() != null && entry.getIp() != null, "sin fecha o IP");
+            return entry.getEvent() + "|" + entry.getClientId() + "|" + entry.getDetail();
+        }).toList();
     }
 
     private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {
