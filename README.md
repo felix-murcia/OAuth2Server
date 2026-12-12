@@ -46,56 +46,55 @@ src/main/java/com/oauth/
 - Maven 3.9+
 - Docker y Docker Compose
 
-### Ejecutar en 5 minutos
+### Ejecutar en local
 
 ```bash
 # 1. Clonar el proyecto
-git clone https://github.com/FelixMarin/OAuth2Server.git
+git clone https://github.com/felix-murcia/OAuth2Server.git
 cd OAuth2Server
 
-# 2. Ejecutar con Docker Compose (incluye PostgreSQL)
-docker-compose up --build
+# 2. Arrancar un PostgreSQL
+docker run -d --name oauth2-db -p 5432:5432 \
+  -e POSTGRES_DB=oauth2_dev -e POSTGRES_USER=oauth2_user -e POSTGRES_PASSWORD=cambia-esto \
+  postgres:15-alpine
 
-# 3. Acceder a la aplicación
-# http://localhost:8080 (desarrollo)
+# 3. Arrancar el servidor en http://localhost:8080
+SPRING_PROFILES_ACTIVE=dev \
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/oauth2_dev \
+SPRING_DATASOURCE_PASSWORD=cambia-esto \
+mvn spring-boot:run
 ```
+
+Flyway crea el esquema al arrancar. No carga usuarios, aplicaciones ni secretos.
 
 ---
 
 ## 🔐 Primeros pasos
 
-### Credenciales por defecto
+No hay credenciales por defecto. Genera el hash BCrypt de una contraseña (pide la contraseña dos veces):
 
-Al iniciar por primera vez, se crea un usuario administrador:
+```bash
+htpasswd -nBC 10 "" | tr -d ':\n'
+```
 
-| Campo | Valor |
-|-------|-------|
-| Usuario | admin |
-| Contraseña | (definida en tu instalación) |
+Crea el administrador del servidor, que es un usuario sin aplicación (`application_id` a `NULL`):
 
-### Probar que funciona
+```sql
+INSERT INTO usuarios (username, email, password)
+VALUES ('admin', 'admin@example.com', '{bcrypt}<hash>');
 
-1. Abre http://localhost:8080/login
-2. Inicia sesión con **las credenciales del administrador**
-3. Verás la página de consentimiento OAuth2
+INSERT INTO usuario_rol (usuario_id, rol_id)
+SELECT u.id, r.id FROM usuarios u, roles r
+WHERE u.username = 'admin' AND u.application_id IS NULL AND r.name = 'ROLE_ADMIN';
+```
 
 ---
 
 ## 🗄️ Base de datos
 
-La aplicación usa **PostgreSQL** en todos los entornos (desarrollo y producción).
+La aplicación usa **PostgreSQL** en todos los entornos. El esquema lo gestiona Flyway (`src/main/resources/db/migration`).
 
-### Desarrollo (docker-compose)
-
-El archivo `docker-compose.yml` configura automáticamente:
-- PostgreSQL en el puerto 5432
-- Base de datos: `oauth2_dev`
-- Usuario: `oauth2_user`
-- Contraseña: `(definida en tu `.env`)`
-
-### Producción
-
-Consulta `docker-compose.prod.yml` para la configuración de producción.
+Los datos de cada instalación se cargan directamente en la base de datos. **No añadas usuarios, aplicaciones ni secretos a las migraciones.**
 
 ---
 
@@ -105,46 +104,34 @@ Consulta `docker-compose.prod.yml` para la configuración de producción.
 
 | Variable | Descripción | Ejemplo |
 |----------|-------------|---------|
-| `SERVER_PORT` | Puerto de la aplicación | 8080 |
-| `SPRING_DATASOURCE_URL` | URL de PostgreSQL | jdbc:postgresql://postgres:5432/oauth2_dev |
+| `SPRING_PROFILES_ACTIVE` | Perfil de Spring | `dev` o `prod` |
+| `PORT` | Puerto de la aplicación | 8080 |
+| `SPRING_DATASOURCE_URL` | URL de PostgreSQL | jdbc:postgresql://postgres:5432/oauth2 |
 | `SPRING_DATASOURCE_USERNAME` | Usuario de BD | oauth2_user |
-| `SPRING_DATASOURCE_PASSWORD` | Contraseña de BD | (definida en tu `.env`) |
-| `ISSUER_URL` | URL pública del servidor | https://auth.midominio.com |
-| `CORS_ALLOWED_ORIGINS` | Orígenes permitidos para CORS | http://localhost:3000 |
+| `SPRING_DATASOURCE_PASSWORD` | Contraseña de BD | (secreto) |
+| `ISSUER_URL` | URL pública del servidor | https://auth.example.com |
+| `CORS_ALLOWED_ORIGINS` | Orígenes permitidos para CORS | https://app.example.com |
+| `CONTACT_EMAIL` | Correo de contacto de las páginas de error | soporte@example.com |
+| `SIGNING_KEY_FILE` | Fichero con la clave que firma los tokens | /app/keys/signing-key.jwk |
 
-### Perfiles Spring
-
-- `dev`: Desarrollo (usa PostgreSQL en docker-compose)
-- `prod`: Producción (configuración optimizada)
+Sin `SIGNING_KEY_FILE` se genera una clave en cada arranque y los tokens anteriores dejan de validar.
 
 ---
 
 ## 🏢 Añadir una nueva aplicación
 
-Los clientes OAuth2 se gestionan directamente en la base de datos a través de migraciones Flyway. No se requieren variables de entorno por cliente.
-
-Crea un nuevo fichero de migración (p. ej. `V7__add_mi_app.sql`):
+Las aplicaciones cliente se registran en la tabla `applications`, sin reiniciar el servidor:
 
 ```sql
 INSERT INTO applications (name, client_id, client_secret, redirect_uri, description)
-VALUES (
-    'mi-app',
-    'mi-app',
-    '{bcrypt}$2a$10$...',   -- secreto hasheado con BCrypt; sin cifrar no se acepta
-    'https://miapp.com/oauth/callback',
-    'Mi nueva aplicación'
-);
+VALUES
+    ('application-1', 'application-1', '{bcrypt}<hash>', 'https://application-1.example.com/oauth/callback', 'Primera aplicación'),
+    ('application-2', 'application-2', '{bcrypt}<hash>', 'https://application-2.example.com/oauth/callback', 'Segunda aplicación');
 ```
 
-Al arrancar la aplicación, Flyway aplica la migración y el cliente queda registrado automáticamente. No es necesario reiniciar ni cambiar ningún fichero de código.
+El secreto se guarda con BCrypt; sin cifrar no se acepta.
 
-### Clientes registrados
-
-| Aplicación | `client_id` | Callback (desarrollo) | Migración |
-|------------|-------------|----------------------|-----------|
-| cine-platform | `cine-platform` | `http://localhost:5000/oauth/callback` | V2 |
-| transcriberapp | `transcriberapp` | `http://localhost:9000/oauth/callback` | V2 |
-| empresa-web | `empresa-web` | `http://localhost:8001/oauth/callback` | V7 |
+Cada usuario pertenece a una sola aplicación (`usuarios.application_id`) y solo puede iniciar sesión en ella.
 
 ### Flujo Authorization Code
 
@@ -152,33 +139,41 @@ PKCE con `S256` es obligatorio: sin `code_challenge`, `/oauth2/authorize` respon
 
 Aunque se renueve el `refresh_token`, a los 30 días del inicio de sesión hay que volver a entrar (`oauth2.max-session-days`).
 
-**1. Redirige al usuario a:**
+**1. Genera un `code_verifier` y su `code_challenge`:**
+
+```bash
+CODE_VERIFIER=$(openssl rand -base64 48 | tr '+/' '-_' | tr -d '=\n')
+CODE_CHALLENGE=$(printf %s "$CODE_VERIFIER" | openssl dgst -sha256 -binary | basenc --base64url | tr -d '=\n')
+```
+
+**2. Redirige al usuario a:**
 
 ```
 http://localhost:8080/oauth2/authorize?
   response_type=code&
-  client_id=mi-aplicacion&
-  redirect_uri=http://localhost:3000/callback&
+  client_id=application-1&
+  redirect_uri=https://application-1.example.com/oauth/callback&
   scope=openid%20profile%20email&
-  state=texto-aleatorio
+  state=texto-aleatorio&
+  code_challenge=CODE_CHALLENGE&
+  code_challenge_method=S256
 ```
 
-**2. El usuario se loguea en OAuth2Server**
-
-**3. La app recibe un código en el callback:**
+**3. Tras el login, la aplicación recibe un código en el callback:**
 
 ```
-http://localhost:3000/callback?code=XYZ123&state=texto-aleatorio
+https://application-1.example.com/oauth/callback?code=XYZ123&state=texto-aleatorio
 ```
 
 **4. Canjea el código por tokens:**
 
 ```bash
 curl -X POST http://localhost:8080/oauth2/token \
-  -u "mi-aplicacion:mi-secreto-seguro" \
+  -u "application-1:secreto-de-application-1" \
   -d "grant_type=authorization_code" \
   -d "code=CODIGO_RECIBIDO" \
-  -d "redirect_uri=http://localhost:3000/callback"
+  -d "redirect_uri=https://application-1.example.com/oauth/callback" \
+  -d "code_verifier=$CODE_VERIFIER"
 ```
 
 **5. Respuesta (tokens):**
@@ -195,47 +190,26 @@ curl -X POST http://localhost:8080/oauth2/token \
 
 ---
 
-## 🐳 Docker Compose
-
-El archivo `docker-compose.yml` incluye:
-- **OAuth2Server** - Puerto 8080
-- **PostgreSQL** - Puerto 5432
-
-### Comandos útiles
-
-```bash
-# Iniciar servicios
-docker-compose up --build
-
-# Ver logs
-docker-compose logs -f
-
-# Detener servicios
-docker-compose down
-```
-
----
-
 ## 📡 Endpoints principales
 
 | Endpoint | Método | Descripción |
 |----------|--------|-------------|
+| `/.well-known/openid-configuration` | GET | Metadatos del servidor |
 | `/oauth2/authorize` | GET | Iniciar login OAuth2 |
-| `/oauth2/token` | POST | Obtener tokens |
+| `/oauth2/token` | POST | Obtener y renovar tokens |
+| `/oauth2/revoke` | POST | Revocar tokens |
+| `/oauth2/jwks` | GET | Claves públicas |
+| `/userinfo` | GET | Datos del usuario (OpenID Connect) |
 | `/login` | GET/POST | Página de login |
-| `/user/me` | GET | Info del usuario actual |
-| `/user` | POST | Crear usuario |
+| `/user/me` | GET | Usuario de la sesión |
+| `/user` | POST | Crear usuario (solo administrador del servidor) |
 
 ---
 
 ## 🧪 Tests
 
 ```bash
-# Ejecutar tests
 mvn test
-
-# Ver cobertura
-mvn verify
 ```
 
 ---
@@ -243,24 +217,13 @@ mvn verify
 ## ❓ Problemas frecuentes
 
 **No puedo iniciar sesión**
-- Verifica que el usuario existe en la base de datos
-- Prueba con las credenciales por defecto: las credenciales del administrador
+- Verifica que el usuario existe, está habilitado y pertenece a la aplicación desde la que entras
 
 **Error de redirect_uri**
-- Asegúrate de que la URL de callback en la petición coincide exactamente con la registrada en la tabla `applications`
+- La URL de callback de la petición debe coincidir exactamente con la registrada en la tabla `applications`
 
 **Error de conexión a PostgreSQL**
-- Verifica que el contenedor de PostgreSQL está corriendo
-- Comprueba las credenciales en las variables de entorno
-
----
-
-## ℹ️ Notas
-
-- La base de datos es **PostgreSQL** (no H2)
-- Los tokens JWT se firman con un par de claves RSA generado en cada arranque
-- Los clientes OAuth2 se registran en la tabla `applications` de la BD; no se usan variables de entorno por cliente
-- La configuración sensible se gestiona mediante variables de entorno (no hardcoded)
+- Comprueba que PostgreSQL está en marcha y revisa las variables de entorno
 
 ---
 
