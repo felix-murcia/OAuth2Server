@@ -150,6 +150,8 @@ Al arrancar la aplicación, Flyway aplica la migración y el cliente queda regis
 
 PKCE con `S256` es obligatorio: sin `code_challenge`, `/oauth2/authorize` responde `invalid_request`. El cliente debe generar además un `state` aleatorio, ligarlo al navegador y validarlo en el retorno.
 
+Aunque se renueve el `refresh_token`, a los 30 días del inicio de sesión hay que volver a entrar (`oauth2.max-session-days`).
+
 **1. Redirige al usuario a:**
 
 ```

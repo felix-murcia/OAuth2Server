@@ -1,6 +1,8 @@
 package com.oauth.infrastructure.config;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationCode;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
@@ -10,6 +12,8 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -28,9 +32,11 @@ public class CustomTokenConfig {
     private final CustomUserDetailsService userDetailsService;
 
     private final AccessAudit audit;
+    private final Duration maxSession;
 
     public CustomTokenConfig(UserServiceAdapter userServiceAdapter, CustomUserDetailsService userDetailsService,
-            AccessAudit audit) {
+            AccessAudit audit, @Value("${oauth2.max-session-days:30}") int maxSessionDays) {
+        this.maxSession = Duration.ofDays(maxSessionDays);
         this.audit = audit;
         this.userServiceAdapter = userServiceAdapter;
         this.userDetailsService = userDetailsService;
@@ -68,6 +74,13 @@ public class CustomTokenConfig {
                 throw new OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_GRANT);
             }
 
+            // Renovar no alarga el acceso sin fin: pasado el plazo hay que volver a poner la contraseña
+            if (AuthorizationGrantType.REFRESH_TOKEN.equals(context.getAuthorizationGrantType())
+                    && signedInBefore(context, Instant.now().minus(maxSession))) {
+                audit.record(Event.TOKEN_DENIED, username, clientId, grant);
+                throw new OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_GRANT);
+            }
+
             // Buscar usuario
             var user = machine ? null : userServiceAdapter.findByUsername(username, clientId).orElse(null);
 
@@ -95,5 +108,12 @@ public class CustomTokenConfig {
                 audit.record(Event.TOKEN_ISSUED, machine ? null : username, clientId, grant);
             }
         };
+    }
+
+    // El código se emite al entrar y sigue en la autorización durante todas las renovaciones
+    private static boolean signedInBefore(JwtEncodingContext context, Instant limit) {
+        var authorization = context.getAuthorization();
+        var code = authorization == null ? null : authorization.getToken(OAuth2AuthorizationCode.class);
+        return code == null || code.getToken().getIssuedAt().isBefore(limit);
     }
 }
