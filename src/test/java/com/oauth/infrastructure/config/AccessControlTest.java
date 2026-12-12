@@ -161,6 +161,15 @@ class AccessControlTest {
         }
     }
 
+    @Test
+    void pagesCannotBeFramed() throws Exception {
+        for (var path : new String[] { "/login", "/.well-known/openid-configuration" }) {
+            var headers = send(request(path)).headers();
+            assertEquals("DENY", headers.firstValue("X-Frame-Options").orElse(""), path);
+            assertEquals("frame-ancestors 'none'", headers.firstValue("Content-Security-Policy").orElse(""), path);
+        }
+    }
+
     private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {
         return users.save(new UserJpaEntity(name, name + "@example.test", encoder.encode(PASSWORD), name, true,
                 new HashSet<>(userRoles), LocalDateTime.now(), LocalDateTime.now()));

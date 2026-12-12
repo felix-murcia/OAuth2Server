@@ -33,6 +33,8 @@ import java.util.Arrays;
 @Slf4j
 public class SecurityConfig {
 
+        private static final String FRAME_POLICY = "frame-ancestors 'none'";
+
         private final ApplicationAuthenticationDetailsSource applicationAuthenticationDetailsSource;
         private final ClientIdExtractorFilter clientIdExtractorFilter;
 
@@ -90,6 +92,8 @@ public class SecurityConfig {
                 OAuth2AuthorizationServerConfiguration.applyDefaultSecurity(http);
                 http.getConfigurer(OAuth2AuthorizationServerConfigurer.class)
                                 .oidc(Customizer.withDefaults());
+
+                http.headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(FRAME_POLICY)));
 
                 http.addFilterAfter(new ApplicationAccessFilter(userDetailsService), SecurityContextHolderFilter.class);
 
@@ -159,7 +163,7 @@ public class SecurityConfig {
                                                 .sessionFixation().migrateSession()
                                                 .invalidSessionUrl("/login"))
                                 .headers(headers -> headers
-                                                .frameOptions(frame -> frame.disable()));
+                                                .contentSecurityPolicy(csp -> csp.policyDirectives(FRAME_POLICY)));
 
                 log.debug("[SecurityConfig] Default security configured - ClientIdExtractorFilter added");
                 return http.build();
