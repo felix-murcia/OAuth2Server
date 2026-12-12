@@ -11,6 +11,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -36,6 +39,16 @@ import java.util.Arrays;
 public class SecurityConfig {
 
         private static final String FRAME_POLICY = "frame-ancestors 'none'";
+
+        // Ser administrador de una aplicación no da ningún poder sobre OAuth2Server
+        private static final AuthorizationManager<RequestAuthorizationContext> SERVER_ADMINISTRATOR =
+                        (authentication, context) -> {
+                                var current = authentication.get();
+                                return new AuthorizationDecision(current.getPrincipal() instanceof AppUser user
+                                                && user.clientId() == null
+                                                && current.getAuthorities().stream()
+                                                                .anyMatch(role -> "ROLE_ADMIN".equals(role.getAuthority())));
+                        };
 
         private final ApplicationAuthenticationDetailsSource applicationAuthenticationDetailsSource;
         private final ClientIdExtractorFilter clientIdExtractorFilter;
@@ -134,9 +147,9 @@ public class SecurityConfig {
                                                 .requestMatchers("/actuator/health/**").permitAll()
                                                 .requestMatchers("/actuator/**", "/swagger-ui/**", "/swagger-ui.html",
                                                                 "/v3/api-docs/**", "/api-docs/**")
-                                                .hasRole("ADMIN")
+                                                .access(SERVER_ADMINISTRATOR)
                                                 .requestMatchers("/api/**").authenticated()
-                                                .requestMatchers(HttpMethod.POST, "/user").hasRole("ADMIN")
+                                                .requestMatchers(HttpMethod.POST, "/user").access(SERVER_ADMINISTRATOR)
                                                 .requestMatchers("/user/**").authenticated()
                                                 .anyRequest().authenticated())
                                 .formLogin(form -> form

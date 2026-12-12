@@ -308,6 +308,35 @@ class AccessControlTest {
         }).toList();
     }
 
+    @Test
+    void applicationAdministratorCannotCreateUsers() throws Exception {
+        var adminRole = roles.findByName("ROLE_ADMIN")
+                .orElseGet(() -> roles.save(new RoleJpaEntity("ROLE_ADMIN", "admin")));
+        var appAdmin = member("boss-" + own, ownApp, PASSWORD);
+        appAdmin.setRoles(new HashSet<>(Set.of(adminRole)));
+        users.save(appAdmin);
+        login(appAdmin.getUsername(), asOwn());
+        var name = "new-" + UUID.randomUUID().toString().substring(0, 8);
+
+        assertEquals(403, createUser(name).statusCode());
+        assertEquals(403, send(request("/actuator")).statusCode());
+    }
+
+    @Test
+    void administratorCreatesAUserForAnApplication() throws Exception {
+        var adminRole = roles.findByName("ROLE_ADMIN")
+                .orElseGet(() -> roles.save(new RoleJpaEntity("ROLE_ADMIN", "admin")));
+        var admin = newUser("admin-" + UUID.randomUUID().toString().substring(0, 8), Set.of(adminRole));
+        login(admin.getUsername(), "");
+        var name = "new-" + UUID.randomUUID().toString().substring(0, 8);
+        var body = "{\"username\":\"" + name + "\",\"email\":\"" + name
+                + "@example.test\",\"fullName\":\"N\",\"password\":\"" + PASSWORD + "\",\"clientId\":\"";
+
+        assertEquals(400, postUser(body + "no-existe\"}").statusCode());
+        assertEquals(200, postUser(body + own + "\"}").statusCode());
+        assertTrue(users.findByUsernameAndApplicationClientId(name, own).isPresent());
+    }
+
     private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {
         return users.save(new UserJpaEntity(name, name + "@example.test", encoder.encode(PASSWORD), name, true,
                 new HashSet<>(userRoles), LocalDateTime.now(), LocalDateTime.now()));

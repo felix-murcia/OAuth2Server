@@ -4,13 +4,16 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Repository;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.oauth.application.out.persistence.CreateUserRepositoryPort;
 import com.oauth.application.out.persistence.UserRepositoryPort;
 import com.oauth.domain.UserDomain;
 import com.oauth.infrastructure.output.database.RoleJpaEntity;
 import com.oauth.infrastructure.output.database.UserJpaEntity;
+import com.oauth.infrastructure.output.database.persistence.ApplicationRepository;
 import com.oauth.infrastructure.output.database.persistence.RoleRepository;
 import com.oauth.infrastructure.output.database.persistence.UserEntityRepository;
 
@@ -20,7 +23,11 @@ public class UserRepositoryAdapter implements UserRepositoryPort, CreateUserRepo
     private final UserEntityRepository userRepository;
     private final RoleRepository roleRepository;
 
-    public UserRepositoryAdapter(UserEntityRepository userRepository, RoleRepository roleRepository) {
+    private final ApplicationRepository applicationRepository;
+
+    public UserRepositoryAdapter(UserEntityRepository userRepository, RoleRepository roleRepository,
+            ApplicationRepository applicationRepository) {
+        this.applicationRepository = applicationRepository;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
     }
@@ -41,6 +48,10 @@ public class UserRepositoryAdapter implements UserRepositoryPort, CreateUserRepo
     @Override
     public UserDomain save(UserDomain user) {
         UserJpaEntity entity = toEntity(user);
+        if (user.clientId() != null) {
+            entity.setApplication(applicationRepository.findByClientId(user.clientId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "La aplicación no existe")));
+        }
         return toDomain(userRepository.save(entity));
     }
 
