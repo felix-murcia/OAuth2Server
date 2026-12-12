@@ -18,6 +18,9 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -36,8 +39,11 @@ import com.oauth.infrastructure.output.database.persistence.RoleRepository;
 import com.oauth.infrastructure.output.database.persistence.UserEntityRepository;
 
 /** Cada usuario solo accede a sus aplicaciones y solo un administrador crea usuarios. */
+@ExtendWith(OutputCaptureExtension.class)
 @ActiveProfiles("test")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "CONTACT_EMAIL=test")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = { "CONTACT_EMAIL=test",
+        // El nivel de producción; la CI activa DEBUG
+        "logging.level.org.springframework.security=INFO" })
 class AccessControlTest {
 
     private static final String PASSWORD = "secret-12";
@@ -120,6 +126,29 @@ class AccessControlTest {
                 java.sql.Timestamp.from(java.time.Instant.now().minus(java.time.Duration.ofDays(days))),
                 user.getUsername());
         return refreshToken;
+    }
+
+    @Test
+    void whatIsTypedAsAnUnknownUserIsNotStoredAnywhere(CapturedOutput output) throws Exception {
+        var typed = "clave-" + UUID.randomUUID().toString().substring(0, 8);
+
+        // Los últimos intentos quedan bloqueados: tampoco ahí debe aparecer
+        for (var attempt = 0; attempt < 7; attempt++) {
+            login(typed, asOwn());
+        }
+
+        assertTrue(!output.getAll().contains(typed), "el texto tecleado está en los logs");
+        assertEquals(0, audit.findByUsernameOrderById(typed).size());
+        var unknown = audit.findAll().stream().filter(entry -> own.equals(entry.getClientId())).toList();
+        assertEquals(7, unknown.size());
+        assertTrue(unknown.stream().allMatch(entry -> entry.getUsername() == null && entry.getIp() != null));
+    }
+
+    @Test
+    void issuingATokenDoesNotLogTheRoles(CapturedOutput output) throws Exception {
+        obtainRefreshToken();
+
+        assertTrue(!output.getAll().contains("ROLE_USER"), "los roles están en los logs");
     }
 
     @Test

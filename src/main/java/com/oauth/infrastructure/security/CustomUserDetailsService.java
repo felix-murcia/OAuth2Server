@@ -33,6 +33,10 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado: " + username));
     }
 
+    public boolean exists(String username, String clientId) {
+        return getUserUseCase.findByUsername(username, clientId).isPresent();
+    }
+
     /** El usuario sigue existiendo y habilitado en esa aplicación. */
     public boolean canAccess(String username, String clientId) {
         return getUserUseCase.findByUsername(username, clientId).map(UserDomain::enabled).orElse(false);

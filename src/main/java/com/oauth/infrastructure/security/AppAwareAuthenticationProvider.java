@@ -62,7 +62,9 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
         var ip = details instanceof ApplicationDetailsDTO appDetails ? appDetails.remoteAddress() : "";
         var attemptKey = username.toLowerCase(java.util.Locale.ROOT) + "|" + application + "|" + ip;
         if (limiter.isBlocked(attemptKey)) {
-            audit.record(Event.LOGIN_BLOCKED, username, application, null);
+            // Solo se anotan nombres que existen: en ese campo se puede teclear una contraseña por error
+            var known = userDetailsService.exists(username, StringUtils.hasText(application) ? application : null);
+            audit.record(Event.LOGIN_BLOCKED, known ? username : null, application, null);
             log.warn("Login bloqueado por exceso de intentos desde {}", ip);
             throw new BadCredentialsException("Invalid credentials");
         }
@@ -88,8 +90,7 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
 
         } catch (UsernameNotFoundException e) {
             limiter.failed(attemptKey);
-            audit.record(Event.LOGIN_FAILED, username, application, null);
-            log.error("Usuario no encontrado: '{}' para aplicación: '{}' - {}", username, application, e.getMessage());
+            audit.record(Event.LOGIN_FAILED, null, application, "usuario desconocido");
             throw new BadCredentialsException("Invalid credentials");
         } catch (Exception e) {
             limiter.failed(attemptKey);
