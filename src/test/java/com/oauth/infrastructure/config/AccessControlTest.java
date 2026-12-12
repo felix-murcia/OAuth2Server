@@ -72,10 +72,32 @@ class AccessControlTest {
     }
 
     @Test
+    void memberGetsACodeForItsApplication() throws Exception {
+        login(user.getUsername(), "");
+
+        assertTrue(location(authorize(own)).startsWith(callback(own) + "?code="));
+    }
+
+    @Test
     void memberCanLogInDeclaringItsApplication() throws Exception {
         var response = login(user.getUsername(), "&client_id=" + own);
 
         assertTrue(!location(response).contains("error"), location(response));
+    }
+
+    @Test
+    void sessionDoesNotOpenOtherApplications() throws Exception {
+        login(user.getUsername(), "");
+
+        assertEquals(403, authorize(other).statusCode());
+    }
+
+    @Test
+    void disabledUserSessionGetsNoCode() throws Exception {
+        login(user.getUsername(), "");
+        disable();
+
+        assertEquals(403, authorize(own).statusCode());
     }
 
     private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {

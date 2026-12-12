@@ -1,6 +1,8 @@
 package com.oauth.infrastructure.config;
 
 import com.oauth.infrastructure.security.ApplicationAuthenticationDetailsSource;
+import com.oauth.infrastructure.security.CustomUserDetailsService;
+import com.oauth.infrastructure.security.filter.ApplicationAccessFilter;
 import com.oauth.infrastructure.security.filter.ClientIdExtractorFilter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
@@ -14,6 +16,7 @@ import org.springframework.security.oauth2.server.authorization.config.annotatio
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
@@ -82,10 +85,13 @@ public class SecurityConfig {
 
         @Bean
         @Order(1)
-        public SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http) throws Exception {
+        public SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http,
+                        CustomUserDetailsService userDetailsService) throws Exception {
                 OAuth2AuthorizationServerConfiguration.applyDefaultSecurity(http);
                 http.getConfigurer(OAuth2AuthorizationServerConfigurer.class)
                                 .oidc(Customizer.withDefaults());
+
+                http.addFilterAfter(new ApplicationAccessFilter(userDetailsService), SecurityContextHolderFilter.class);
 
                 http.exceptionHandling(exceptions -> exceptions
                                 .authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/login")));
