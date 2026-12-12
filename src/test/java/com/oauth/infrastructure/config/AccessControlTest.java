@@ -37,7 +37,7 @@ import com.oauth.infrastructure.output.database.persistence.UsuarioAplicacionRep
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "CONTACT_EMAIL=test")
 class AccessControlTest {
 
-    private static final String PASSWORD = "secret";
+    private static final String PASSWORD = "secret-12";
 
     @LocalServerPort
     private int port;
@@ -144,6 +144,23 @@ class AccessControlTest {
         assertTrue(encoder.matches(PASSWORD, users.findByUsername(name).orElseThrow().getPassword()));
     }
 
+    @Test
+    void invalidUserDataIsRejected() throws Exception {
+        var adminRole = roles.findByName("ROLE_ADMIN")
+                .orElseGet(() -> roles.save(new RoleJpaEntity("ROLE_ADMIN", "admin")));
+        login(newUser("admin-" + UUID.randomUUID().toString().substring(0, 8), Set.of(adminRole)).getUsername(), "");
+        var valid = "{\"username\":\"valid-user\",\"email\":\"v@example.test\",\"fullName\":\"V\",\"password\":\"secret-12\"";
+
+        for (var body : new String[] {
+                valid.replace("valid-user", "a b") + "}",
+                valid.replace("v@example.test", "no-es-un-email") + "}",
+                valid.replace("\"V\"", "\"\"") + "}",
+                valid.replace("secret-12", "corta") + "}",
+                valid + ",\"password2\":\"otra-distinta\"}" }) {
+            assertEquals(400, postUser(body).statusCode(), body);
+        }
+    }
+
     private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {
         return users.save(new UserJpaEntity(name, name + "@example.test", encoder.encode(PASSWORD), name, true,
                 new HashSet<>(userRoles), LocalDateTime.now(), LocalDateTime.now()));
@@ -203,10 +220,14 @@ class AccessControlTest {
     }
 
     private HttpResponse<String> createUser(String name) throws Exception {
+        return postUser("{\"username\":\"" + name + "\",\"email\":\"" + name
+                + "@example.test\",\"fullName\":\"N\",\"password\":\"" + PASSWORD + "\"}");
+    }
+
+    private HttpResponse<String> postUser(String body) throws Exception {
         var csrf = find("name=\"_csrf\" value=\"([^\"]+)\"", send(request("/login")).body());
         return send(request("/user").header("Content-Type", "application/json").header("X-XSRF-TOKEN", csrf)
-                .POST(HttpRequest.BodyPublishers.ofString("{\"username\":\"" + name + "\",\"email\":\"" + name
-                        + "@example.test\",\"fullName\":\"N\",\"password\":\"" + PASSWORD + "\"}")));
+                .POST(HttpRequest.BodyPublishers.ofString(body)));
     }
 
     private static String find(String regex, String text) {
