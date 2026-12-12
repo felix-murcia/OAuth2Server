@@ -205,6 +205,18 @@ class AccessControlTest {
         assertTrue(location(login(user.getUsername(), "")).endsWith("/login?error"));
     }
 
+    @Test
+    void userInfoIdentifiesTheUser() throws Exception {
+        login(user.getUsername(), "");
+        var code = find("code=([^&]+)", location(authorize(own, "openid%20profile%20email")));
+        var tokens = token("grant_type=authorization_code&code=" + code + "&redirect_uri=" + callback(own));
+        var accessToken = find("\"access_token\":\"([^\"]+)", tokens.body());
+
+        var info = send(request("/userinfo").header("Authorization", "Bearer " + accessToken)).body();
+
+        assertTrue(info.contains("\"preferred_username\":\"" + user.getUsername() + "\""), "falta preferred_username");
+    }
+
     private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {
         return users.save(new UserJpaEntity(name, name + "@example.test", encoder.encode(PASSWORD), name, true,
                 new HashSet<>(userRoles), LocalDateTime.now(), LocalDateTime.now()));
@@ -243,7 +255,11 @@ class AccessControlTest {
     }
 
     private HttpResponse<String> authorize(String app) throws Exception {
-        return send(request("/oauth2/authorize?response_type=code&scope=read&state=x&client_id=" + app
+        return authorize(app, "read");
+    }
+
+    private HttpResponse<String> authorize(String app, String scope) throws Exception {
+        return send(request("/oauth2/authorize?response_type=code&scope=" + scope + "&state=x&client_id=" + app
                 + "&redirect_uri=" + callback(app)));
     }
 

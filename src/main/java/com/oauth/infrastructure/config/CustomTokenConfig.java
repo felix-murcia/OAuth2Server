@@ -66,6 +66,7 @@ public class CustomTokenConfig {
                 context.getClaims().claim("sub", email);
                 context.getClaims().claim("email", email);
                 context.getClaims().claim("name", name);
+                context.getClaims().claim("preferred_username", username);
 
             } else {
                 log.debug("Usuario NO encontrado en BD!");
