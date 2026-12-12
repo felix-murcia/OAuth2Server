@@ -1,9 +1,14 @@
 -- Al deshabilitar o borrar un usuario se anulan sus códigos y tokens en su aplicación
 CREATE FUNCTION revoke_user_authorizations() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    app VARCHAR(100) := (SELECT client_id FROM applications WHERE id = OLD.application_id);
 BEGIN
-    DELETE FROM oauth2_authorization
-    WHERE principal_name = OLD.username
-      AND registered_client_id = (SELECT client_id FROM applications WHERE id = OLD.application_id);
+    DELETE FROM oauth2_authorization WHERE principal_name = OLD.username AND registered_client_id = app;
+    -- La revocación también deja rastro: el token borrado ya no dirá de quién era
+    IF FOUND THEN
+        INSERT INTO access_audit (occurred_at, event, username, client_id)
+        VALUES (now(), 'TOKENS_REVOKED', OLD.username, app);
+    END IF;
     RETURN NULL;
 END;
 $$;
