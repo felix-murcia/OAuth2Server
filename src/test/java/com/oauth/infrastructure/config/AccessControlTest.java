@@ -8,6 +8,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HashSet;
@@ -37,6 +38,7 @@ import com.oauth.infrastructure.output.database.persistence.UserEntityRepository
 class AccessControlTest {
 
     private static final String PASSWORD = "secret-12";
+    private static final String VERIFIER = "verificador-de-prueba-de-al-menos-43-caracteres";
 
     @LocalServerPort
     private int port;
@@ -82,6 +84,30 @@ class AccessControlTest {
         var response = login(user.getUsername(), "&client_id=" + own);
 
         assertTrue(!location(response).contains("error"), location(response));
+    }
+
+    @Test
+    void authorizationWithoutPkceIsRejected() throws Exception {
+        login(user.getUsername(), asOwn());
+
+        for (var pkce : new String[] { "", "&code_challenge=" + VERIFIER + "&code_challenge_method=plain" }) {
+            var answer = location(send(request(authorizePath(own, "read") + pkce)));
+
+            assertTrue(answer.startsWith(callback(own) + "?error=invalid_request"), answer);
+        }
+    }
+
+    @Test
+    void codeIsUselessWithoutItsVerifier() throws Exception {
+        login(user.getUsername(), asOwn());
+        var basic = "Basic " + Base64.getEncoder().encodeToString((own + ":s").getBytes());
+
+        for (var verifier : new String[] { "", "&code_verifier=otro-" + VERIFIER }) {
+            var code = find("code=([^&]+)", location(authorize(own)));
+            var body = "grant_type=authorization_code&code=" + code + "&redirect_uri=" + callback(own) + verifier;
+
+            assertEquals(400, send(form("/oauth2/token", body).header("Authorization", basic)).statusCode(), verifier);
+        }
     }
 
     @Test
@@ -394,13 +420,23 @@ class AccessControlTest {
     }
 
     private HttpResponse<String> authorize(String app, String scope) throws Exception {
-        return send(request("/oauth2/authorize?response_type=code&scope=" + scope + "&state=x&client_id=" + app
-                + "&redirect_uri=" + callback(app)));
+        return send(request(authorizePath(app, scope) + "&code_challenge=" + challenge() + "&code_challenge_method=S256"));
+    }
+
+    private static String authorizePath(String app, String scope) {
+        return "/oauth2/authorize?response_type=code&scope=" + scope + "&state=x&client_id=" + app
+                + "&redirect_uri=" + callback(app);
+    }
+
+    private static String challenge() throws Exception {
+        var digest = MessageDigest.getInstance("SHA-256").digest(VERIFIER.getBytes());
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
     }
 
     private HttpResponse<String> token(String body) throws Exception {
         var basic = "Basic " + Base64.getEncoder().encodeToString((own + ":s").getBytes());
-        return send(form("/oauth2/token", body).header("Authorization", basic));
+        var pkce = body.startsWith("grant_type=authorization_code") ? "&code_verifier=" + VERIFIER : "";
+        return send(form("/oauth2/token", body + pkce).header("Authorization", basic));
     }
 
     private String obtainRefreshToken() throws Exception {

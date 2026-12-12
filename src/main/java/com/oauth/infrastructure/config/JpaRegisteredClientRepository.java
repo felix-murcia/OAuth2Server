@@ -71,7 +71,7 @@ public class JpaRegisteredClientRepository implements RegisteredClientRepository
                 .scope("write")
                 .clientSettings(ClientSettings.builder()
                         .requireAuthorizationConsent(false)
-                        .requireProofKey(false)
+                        .requireProofKey(true)
                         .build())
                 .tokenSettings(TokenSettings.builder()
                         .accessTokenTimeToLive(Duration.ofSeconds(accessTokenValiditySeconds))
