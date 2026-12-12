@@ -31,13 +31,11 @@ public class UserRepositoryAdapter implements UserRepositoryPort, CreateUserRepo
     }
 
     @Override
-    public Optional<UserDomain> findByUsername(String username) {
-        return userRepository.findByUsername(username).map(this::toDomain);
-    }
-
-    @Override
-    public Optional<UserDomain> findByEmail(String email) {
-        return userRepository.findByEmail(email).map(this::toDomain);
+    public Optional<UserDomain> findByUsername(String username, String clientId) {
+        var user = clientId == null
+                ? userRepository.findByUsernameAndApplicationIsNull(username)
+                : userRepository.findByUsernameAndApplicationClientId(username, clientId);
+        return user.map(this::toDomain);
     }
 
     @Override
@@ -77,7 +75,8 @@ public class UserRepositoryAdapter implements UserRepositoryPort, CreateUserRepo
                 true,
                 true,
                 entity.getCreatedAt() != null ? entity.getCreatedAt().toString() : Instant.now().toString(),
-                Instant.now().toString());
+                Instant.now().toString(),
+                entity.getApplication() != null ? entity.getApplication().getClientId() : null);
     }
 
     private UserJpaEntity toEntity(UserDomain domain) {

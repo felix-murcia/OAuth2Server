@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 import com.oauth.infrastructure.input.UserServiceAdapter;
 import com.oauth.infrastructure.security.AccessAudit;
 import com.oauth.infrastructure.security.AccessAudit.Event;
+import com.oauth.infrastructure.security.AppUser;
 import com.oauth.infrastructure.security.CustomUserDetailsService;
 
 @Configuration
@@ -60,13 +61,15 @@ public class CustomTokenConfig {
             var machine = AuthorizationGrantType.CLIENT_CREDENTIALS.equals(context.getAuthorizationGrantType());
 
             // Al canjear el código y al renovar: el usuario debe conservar el acceso
-            if (!machine && !userDetailsService.canAccess(username, clientId)) {
+            if (!machine && !(context.getPrincipal().getPrincipal() instanceof AppUser appUser
+                    && clientId.equals(appUser.clientId())
+                    && userDetailsService.canAccess(username, clientId))) {
                 audit.record(Event.TOKEN_DENIED, username, clientId, grant);
                 throw new OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_GRANT);
             }
 
             // Buscar usuario
-            var user = userServiceAdapter.findByUsername(username).orElse(null);
+            var user = machine ? null : userServiceAdapter.findByUsername(username, clientId).orElse(null);
 
             if (user != null) {
                 var email = user.email();

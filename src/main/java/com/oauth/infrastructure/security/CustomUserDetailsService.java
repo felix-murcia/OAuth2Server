@@ -1,86 +1,46 @@
 package com.oauth.infrastructure.security;
 
+import java.util.stream.Collectors;
+
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import java.util.stream.Collectors;
 
-import com.oauth.application.in.ApplicationUseCase;
 import com.oauth.application.in.GetUserUseCase;
-import com.oauth.application.in.UserApplicationUseCase;
 import com.oauth.domain.UserDomain;
 
+/** Cada usuario se identifica por su nombre y la aplicación a la que pertenece. */
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
 
-        private final GetUserUseCase getUserUseCase;
-        private final ApplicationUseCase applicationUseCase;
-        private final UserApplicationUseCase userApplicationUseCase;
+    private final GetUserUseCase getUserUseCase;
 
-        public CustomUserDetailsService(GetUserUseCase getUserUseCase,
-                        ApplicationUseCase applicationUseCase,
-                        UserApplicationUseCase userApplicationUseCase) {
-                this.getUserUseCase = getUserUseCase;
-                this.applicationUseCase = applicationUseCase;
-                this.userApplicationUseCase = userApplicationUseCase;
-        }
+    public CustomUserDetailsService(GetUserUseCase getUserUseCase) {
+        this.getUserUseCase = getUserUseCase;
+    }
 
-        @Override
-        public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-                UserDomain userDomain = getUserUseCase.findByUsername(username)
-                                .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado: " + username));
-                return toUserDetails(userDomain);
-        }
+    /** Sin aplicación solo se encuentran las cuentas de administración. */
+    @Override
+    public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
+        return loadUser(username, null);
+    }
 
-        public UserDetails loadUserByUsernameAndApplication(String username, String applicationClientId) {
-                UserDomain userDomain = getUserUseCase.findByUsername(username)
-                                .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado: " + username));
+    public AppUser loadUser(String username, String clientId) throws UsernameNotFoundException {
+        return getUserUseCase.findByUsername(username, clientId)
+                .map(this::toUserDetails)
+                .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado: " + username));
+    }
 
-                if (!applicationUseCase.findByClientId(applicationClientId)
-                                .map(app -> userApplicationUseCase
-                                                .findByUsuarioIdAndApplicationId(userDomain.id(), app.id())
-                                                .isPresent())
-                                .orElse(false)) {
-                        throw new UsernameNotFoundException(
-                                        "Usuario no encontrado: " + username + " para la app: " + applicationClientId);
-                }
+    /** El usuario sigue existiendo y habilitado en esa aplicación. */
+    public boolean canAccess(String username, String clientId) {
+        return getUserUseCase.findByUsername(username, clientId).map(UserDomain::enabled).orElse(false);
+    }
 
-                return toUserDetails(userDomain);
-        }
-
-        /** El usuario sigue habilitado y dado de alta en la aplicación. */
-        public boolean canAccess(String username, String applicationClientId) {
-                return getUserUseCase.findByUsername(username).map(UserDomain::enabled).orElse(false)
-                                && isUserRegisteredInApplication(username, applicationClientId);
-        }
-
-        public boolean isUserRegisteredInApplication(String username, String applicationClientId) {
-                var userDomain = getUserUseCase.findByUsername(username)
-                                .orElse(null);
-
-                if (userDomain == null) {
-                        return false;
-                }
-
-                return applicationUseCase.findByClientId(applicationClientId)
-                                .map(app -> userApplicationUseCase
-                                                .findByUsuarioIdAndApplicationId(userDomain.id(), app.id())
-                                                .isPresent())
-                                .orElse(false);
-        }
-
-        private UserDetails toUserDetails(UserDomain userDomain) {
-                return new User(
-                                userDomain.username(),
-                                userDomain.password(),
-                                userDomain.enabled(),
-                                userDomain.accountNonExpired(),
-                                userDomain.credentialsNonExpired(),
-                                userDomain.accountNonLocked(),
-                                userDomain.roles().stream().map(SimpleGrantedAuthority::new)
-                                                .collect(Collectors.toList()));
-        }
+    private AppUser toUserDetails(UserDomain user) {
+        return new AppUser(user.username(), user.password(), user.enabled(),
+                user.roles().stream().map(SimpleGrantedAuthority::new).collect(Collectors.toList()),
+                user.clientId());
+    }
 }

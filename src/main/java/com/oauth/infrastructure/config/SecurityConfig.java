@@ -1,6 +1,7 @@
 package com.oauth.infrastructure.config;
 
 import com.oauth.infrastructure.security.AccessAudit;
+import com.oauth.infrastructure.security.AppUser;
 import com.oauth.infrastructure.security.ApplicationAuthenticationDetailsSource;
 import com.oauth.infrastructure.security.CustomUserDetailsService;
 import com.oauth.infrastructure.security.filter.ApplicationAccessFilter;
@@ -148,8 +149,11 @@ public class SecurityConfig {
                                 .logout(logout -> logout
                                                 .addLogoutHandler((request, response, authentication) -> {
                                                         if (authentication != null) {
-                                                                audit.record(AccessAudit.Event.LOGOUT,
-                                                                                authentication.getName(), null, null);
+                                                                audit.record(AccessAudit.Event.LOGOUT, authentication.getName(),
+                                                                                authentication.getPrincipal() instanceof AppUser appUser
+                                                                                                ? appUser.clientId()
+                                                                                                : null,
+                                                                                null);
                                                         }
                                                 })
                                                 .logoutSuccessUrl("/login?logout=true")

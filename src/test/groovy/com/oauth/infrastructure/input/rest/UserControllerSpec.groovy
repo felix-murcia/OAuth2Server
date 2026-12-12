@@ -32,7 +32,7 @@ class UserControllerSpec extends Specification {
         dto.setFullName('New User')
         dto.setEmail('newuser@example.com')
 
-        UserDomain user = new UserDomain(1L, 'newuser', 'hashedPassword', 'newuser@example.com', 'New User', Set.of('ROLE_USER'), true, true, true, true, Instant.now().toString(), Instant.now().toString())
+        UserDomain user = new UserDomain(1L, 'newuser', 'hashedPassword', 'newuser@example.com', 'New User', Set.of('ROLE_USER'), true, true, true, true, Instant.now().toString(), Instant.now().toString(), null)
 
         when:
         GetUserDto result = userController.nuevoUsuario(dto)
@@ -50,13 +50,13 @@ class UserControllerSpec extends Specification {
         org.springframework.security.core.userdetails.UserDetails authenticatedUser = Mock(org.springframework.security.core.userdetails.UserDetails)
         authenticatedUser.getUsername() >> 'admin'
         
-        UserDomain user = new UserDomain(1L, 'admin', 'hashedPassword', 'admin@example.com', 'Admin User', Set.of('ROLE_ADMIN'), true, true, true, true, Instant.now().toString(), Instant.now().toString())
+        UserDomain user = new UserDomain(1L, 'admin', 'hashedPassword', 'admin@example.com', 'Admin User', Set.of('ROLE_ADMIN'), true, true, true, true, Instant.now().toString(), Instant.now().toString(), null)
 
         when:
         GetUserDto result = userController.me(authenticatedUser)
 
         then:
-        1 * getUserUseCase.findByUsername('admin') >> Optional.of(user)
+        1 * getUserUseCase.findByUsername('admin', null) >> Optional.of(user)
         result != null
         result.username() == 'admin'
         result.id() == 1L
@@ -72,7 +72,7 @@ class UserControllerSpec extends Specification {
         userController.me(authenticatedUser)
 
         then:
-        1 * getUserUseCase.findByUsername('nobody') >> Optional.empty()
+        1 * getUserUseCase.findByUsername('nobody', null) >> Optional.empty()
         thrown(NoSuchElementException)
     }
 }

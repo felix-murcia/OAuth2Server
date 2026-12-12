@@ -8,8 +8,7 @@ import com.oauth.infrastructure.output.database.UserJpaEntity;
 
 public interface UserEntityRepository extends JpaRepository<UserJpaEntity, Long> {
 
-	Optional<UserJpaEntity> findByUsername(String username);
+	Optional<UserJpaEntity> findByUsernameAndApplicationClientId(String username, String clientId);
 
-	Optional<UserJpaEntity> findByEmail(String email);
-
+	Optional<UserJpaEntity> findByUsernameAndApplicationIsNull(String username);
 }

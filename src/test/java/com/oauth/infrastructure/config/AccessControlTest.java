@@ -26,12 +26,10 @@ import org.springframework.test.context.ActiveProfiles;
 import com.oauth.infrastructure.output.database.ApplicationJpaEntity;
 import com.oauth.infrastructure.output.database.RoleJpaEntity;
 import com.oauth.infrastructure.output.database.UserJpaEntity;
-import com.oauth.infrastructure.output.database.UsuarioAplicacionJpaEntity;
 import com.oauth.infrastructure.output.database.persistence.AccessAuditRepository;
 import com.oauth.infrastructure.output.database.persistence.ApplicationRepository;
 import com.oauth.infrastructure.output.database.persistence.RoleRepository;
 import com.oauth.infrastructure.output.database.persistence.UserEntityRepository;
-import com.oauth.infrastructure.output.database.persistence.UsuarioAplicacionRepository;
 
 /** Cada usuario solo accede a sus aplicaciones y solo un administrador crea usuarios. */
 @ActiveProfiles("test")
@@ -49,8 +47,6 @@ class AccessControlTest {
     @Autowired
     private ApplicationRepository apps;
     @Autowired
-    private UsuarioAplicacionRepository memberships;
-    @Autowired
     private PasswordEncoder encoder;
     @Autowired
     private AccessAuditRepository audit;
@@ -61,22 +57,22 @@ class AccessControlTest {
     private String own;
     private String other;
     private UserJpaEntity user;
-    private UsuarioAplicacionJpaEntity membership;
+    private ApplicationJpaEntity ownApp;
+    private ApplicationJpaEntity otherApp;
 
     @BeforeEach
     void setUp() {
         var suffix = UUID.randomUUID().toString().substring(0, 8);
         own = "own-" + suffix;
         other = "other-" + suffix;
-        var ownApp = apps.save(new ApplicationJpaEntity(own, "", own, "{noop}s", callback(own)));
-        apps.save(new ApplicationJpaEntity(other, "", other, "{noop}s", callback(other)));
-        user = newUser("user-" + suffix, new HashSet<>());
-        membership = memberships.save(new UsuarioAplicacionJpaEntity(user, ownApp));
+        ownApp = apps.save(new ApplicationJpaEntity(own, "", own, "{noop}s", callback(own)));
+        otherApp = apps.save(new ApplicationJpaEntity(other, "", other, "{noop}s", callback(other)));
+        user = member("user-" + suffix, ownApp, PASSWORD);
     }
 
     @Test
     void memberGetsACodeForItsApplication() throws Exception {
-        login(user.getUsername(), "");
+        login(user.getUsername(), asOwn());
 
         assertTrue(location(authorize(own)).startsWith(callback(own) + "?code="));
     }
@@ -90,14 +86,14 @@ class AccessControlTest {
 
     @Test
     void sessionDoesNotOpenOtherApplications() throws Exception {
-        login(user.getUsername(), "");
+        login(user.getUsername(), asOwn());
 
-        assertEquals(403, authorize(other).statusCode());
+        assertTrue(location(authorize(other)).contains("/login"), "debe pedir credenciales");
     }
 
     @Test
     void disabledUserSessionGetsNoCode() throws Exception {
-        login(user.getUsername(), "");
+        login(user.getUsername(), asOwn());
         disable();
 
         assertEquals(403, authorize(own).statusCode());
@@ -119,20 +115,20 @@ class AccessControlTest {
     }
 
     @Test
-    void removedMemberCannotRefresh() throws Exception {
+    void deletedUserCannotRefresh() throws Exception {
         var refreshToken = obtainRefreshToken();
-        memberships.delete(membership);
+        users.deleteById(user.getId());
 
         assertEquals(400, refresh(refreshToken).statusCode());
     }
 
     @Test
     void ordinaryUserCannotCreateUsers() throws Exception {
-        login(user.getUsername(), "");
+        login(user.getUsername(), asOwn());
         var name = "new-" + UUID.randomUUID().toString().substring(0, 8);
 
         assertEquals(403, createUser(name).statusCode());
-        assertTrue(users.findByUsername(name).isEmpty());
+        assertTrue(users.findByUsernameAndApplicationIsNull(name).isEmpty());
     }
 
     @Test
@@ -144,7 +140,7 @@ class AccessControlTest {
         var name = "new-" + UUID.randomUUID().toString().substring(0, 8);
 
         assertEquals(200, createUser(name).statusCode());
-        assertTrue(encoder.matches(PASSWORD, users.findByUsername(name).orElseThrow().getPassword()));
+        assertTrue(encoder.matches(PASSWORD, users.findByUsernameAndApplicationIsNull(name).orElseThrow().getPassword()));
     }
 
     @Test
@@ -183,7 +179,7 @@ class AccessControlTest {
 
     @Test
     void ordinaryUserCannotReadInternalEndpoints() throws Exception {
-        login(user.getUsername(), "");
+        login(user.getUsername(), asOwn());
 
         for (var path : new String[] { "/actuator", "/swagger-ui/index.html", "/v3/api-docs" }) {
             assertEquals(403, send(request(path)).statusCode(), path);
@@ -193,7 +189,7 @@ class AccessControlTest {
     @Test
     void loginWithoutCsrfTokenIsRejected() throws Exception {
         send(request("/login"));
-        send(form("/login", "username=" + user.getUsername() + "&password=" + PASSWORD));
+        send(form("/login", "username=" + user.getUsername() + "&password=" + PASSWORD + asOwn()));
 
         assertTrue(location(authorize(own)).contains("/login"));
     }
@@ -202,15 +198,15 @@ class AccessControlTest {
     void repeatedFailuresBlockTheLogin() throws Exception {
         for (var i = 0; i < 5; i++) {
             var csrf = find("name=\"_csrf\" value=\"([^\"]+)\"", send(request("/login")).body());
-            send(form("/login", "username=" + user.getUsername() + "&password=mala&_csrf=" + csrf));
+            send(form("/login", "username=" + user.getUsername() + "&password=mala&_csrf=" + csrf + asOwn()));
         }
 
-        assertTrue(location(login(user.getUsername(), "")).endsWith("/login?error"));
+        assertTrue(location(login(user.getUsername(), asOwn())).endsWith("/login?error"));
     }
 
     @Test
     void userInfoIdentifiesTheUser() throws Exception {
-        login(user.getUsername(), "");
+        login(user.getUsername(), asOwn());
         var code = find("code=([^&]+)", location(authorize(own, "openid%20profile%20email")));
         var tokens = token("grant_type=authorization_code&code=" + code + "&redirect_uri=" + callback(own));
         var accessToken = find("\"access_token\":\"([^\"]+)", tokens.body());
@@ -225,7 +221,7 @@ class AccessControlTest {
         for (var i = 0; i < 6; i++) {
             var csrf = find("name=\"_csrf\" value=\"([^\"]+)\"", send(request("/login")).body());
             var password = i < 5 ? "mala" : PASSWORD;
-            var response = send(form("/login", "username=" + user.getUsername() + "&password=" + password + "&_csrf=" + csrf)
+            var response = send(form("/login", "username=" + user.getUsername() + "&password=" + password + "&_csrf=" + csrf + asOwn())
                     .header("X-Forwarded-For", "198.51.100." + i).header("CF-Connecting-IP", "203.0.113.9"));
             if (i == 5) {
                 assertTrue(location(response).endsWith("/login?error"), location(response));
@@ -240,24 +236,69 @@ class AccessControlTest {
         var csrf = find("name=\"_csrf\" value=\"([^\"]+)\"", send(request("/login")).body());
         send(form("/logout", "_csrf=" + csrf));
 
-        assertEquals(java.util.List.of("LOGIN_OK|null|null", "ACCESS_GRANTED|" + own + "|null",
+        assertEquals(java.util.List.of("LOGIN_OK|" + own + "|null", "ACCESS_GRANTED|" + own + "|null",
                 "TOKEN_ISSUED|" + own + "|authorization_code", "TOKEN_ISSUED|" + own + "|refresh_token",
-                "LOGOUT|null|null"), trail(user.getUsername()));
+                "LOGOUT|" + own + "|null"), trail(user.getUsername()));
     }
 
     @Test
     void refusedAccessLeavesATrail() throws Exception {
         var csrf = find("name=\"_csrf\" value=\"([^\"]+)\"", send(request("/login")).body());
-        send(form("/login", "username=" + user.getUsername() + "&password=mala&_csrf=" + csrf));
+        send(form("/login", "username=" + user.getUsername() + "&password=mala&_csrf=" + csrf + asOwn()));
         var refreshToken = obtainRefreshToken();
-        authorize(other);
         disable();
+        authorize(own);
         refresh(refreshToken);
 
         var trail = trail(user.getUsername());
-        assertTrue(trail.contains("LOGIN_FAILED|null|null"), trail.toString());
-        assertTrue(trail.contains("ACCESS_DENIED|" + other + "|null"), trail.toString());
+        assertTrue(trail.contains("LOGIN_FAILED|" + own + "|null"), trail.toString());
+        assertTrue(trail.contains("ACCESS_DENIED|" + own + "|null"), trail.toString());
         assertTrue(trail.contains("TOKEN_DENIED|" + own + "|refresh_token"), trail.toString());
+    }
+
+    @Test
+    void sameNameInTwoApplicationsKeepsSeparatePasswords() throws Exception {
+        member(user.getUsername(), otherApp, "otra-distinta");
+        authorize(own);
+
+        assertTrue(location(loginWith(user.getUsername(), "otra-distinta", "")).endsWith("/login?error"));
+        assertTrue(!location(loginWith(user.getUsername(), PASSWORD, "")).contains("error"));
+    }
+
+    @Test
+    void loginTakesTheApplicationFromTheSavedRequest() throws Exception {
+        authorize(own);
+
+        var response = login(user.getUsername(), "&client_id=" + other);
+
+        assertTrue(location(response).contains("/oauth2/authorize"), location(response));
+        assertTrue(location(authorize(own)).startsWith(callback(own) + "?code="));
+    }
+
+    @Test
+    void userOfAnotherApplicationCannotLogIn() throws Exception {
+        authorize(other);
+
+        assertTrue(location(login(user.getUsername(), "")).endsWith("/login?error"));
+    }
+
+    @Test
+    void blockInOneApplicationDoesNotBlockTheOther() throws Exception {
+        member(user.getUsername(), otherApp, "otra-distinta");
+        for (var i = 0; i < 5; i++) {
+            loginWith(user.getUsername(), "mala", asOwn());
+        }
+
+        var response = loginWith(user.getUsername(), "otra-distinta", "&client_id=" + other);
+
+        assertTrue(!location(response).contains("error"), location(response));
+    }
+
+    @Test
+    void disabledUserCannotLogIn() throws Exception {
+        disable();
+
+        assertTrue(location(login(user.getUsername(), asOwn())).endsWith("/login?error"));
     }
 
     private java.util.List<String> trail(String username) {
@@ -270,6 +311,17 @@ class AccessControlTest {
     private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {
         return users.save(new UserJpaEntity(name, name + "@example.test", encoder.encode(PASSWORD), name, true,
                 new HashSet<>(userRoles), LocalDateTime.now(), LocalDateTime.now()));
+    }
+
+    private UserJpaEntity member(String name, ApplicationJpaEntity app, String password) {
+        var member = new UserJpaEntity(name, name + "@example.test", encoder.encode(password), name, true,
+                new HashSet<>(), LocalDateTime.now(), LocalDateTime.now());
+        member.setApplication(app);
+        return users.save(member);
+    }
+
+    private String asOwn() {
+        return "&client_id=" + own;
     }
 
     private void disable() {
@@ -300,8 +352,12 @@ class AccessControlTest {
     }
 
     private HttpResponse<String> login(String username, String extra) throws Exception {
+        return loginWith(username, PASSWORD, extra);
+    }
+
+    private HttpResponse<String> loginWith(String username, String password, String extra) throws Exception {
         var csrf = find("name=\"_csrf\" value=\"([^\"]+)\"", send(request("/login")).body());
-        return send(form("/login", "username=" + username + "&password=" + PASSWORD + "&_csrf=" + csrf + extra));
+        return send(form("/login", "username=" + username + "&password=" + password + "&_csrf=" + csrf + extra));
     }
 
     private HttpResponse<String> authorize(String app) throws Exception {
@@ -319,7 +375,7 @@ class AccessControlTest {
     }
 
     private String obtainRefreshToken() throws Exception {
-        login(user.getUsername(), "");
+        login(user.getUsername(), asOwn());
         var code = find("code=([^&]+)", location(authorize(own)));
         var response = token("grant_type=authorization_code&code=" + code + "&redirect_uri=" + callback(own));
         return find("\"refresh_token\":\"([^\"]+)", response.body());

@@ -11,19 +11,14 @@ import com.oauth.domain.UserDomain;
 public interface GetUserUseCase {
 
     /**
-     * Busca un usuario por su nombre de usuario
+     * Busca un usuario por su nombre dentro de una aplicación (null: administración)
      */
-    Optional<UserDomain> findByUsername(String username);
+    Optional<UserDomain> findByUsername(String username, String clientId);
 
     /**
      * Busca un usuario por su ID
      */
     Optional<UserDomain> findById(Long id);
-
-    /**
-     * Busca un usuario por su correo electrónico
-     */
-    Optional<UserDomain> findByEmail(String email);
 
     UserDomain save(UserDomain user);
 
