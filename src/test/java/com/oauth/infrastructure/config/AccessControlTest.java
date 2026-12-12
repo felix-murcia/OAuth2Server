@@ -87,14 +87,22 @@ class AccessControlTest {
 
     @Test
     void secretStoredInPlainTextDoesNotAuthenticate() throws Exception {
-        assertEquals(200, token("grant_type=client_credentials").statusCode());
+        assertEquals(400, token("grant_type=refresh_token&refresh_token=x").statusCode());
 
         for (var plain : new String[] { "{noop}s", "s" }) {
             ownApp.setClientSecret(plain);
             ownApp = apps.save(ownApp);
 
-            assertEquals(401, token("grant_type=client_credentials").statusCode(), plain);
+            assertEquals(401, token("grant_type=refresh_token&refresh_token=x").statusCode(), plain);
         }
+    }
+
+    @Test
+    void anApplicationCannotGetTokensWithoutAUser() throws Exception {
+        var response = token("grant_type=client_credentials");
+
+        assertEquals(400, response.statusCode(), response.body());
+        assertTrue(response.body().contains("unauthorized_client"), response.body());
     }
 
     @Test

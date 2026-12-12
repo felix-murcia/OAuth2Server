@@ -57,10 +57,9 @@ public class CustomTokenConfig {
 
             var clientId = context.getRegisteredClient().getClientId();
             var grant = context.getAuthorizationGrantType().getValue();
-            var machine = AuthorizationGrantType.CLIENT_CREDENTIALS.equals(context.getAuthorizationGrantType());
 
             // Al canjear el código y al renovar: el usuario debe conservar el acceso
-            if (!machine && !(context.getPrincipal().getPrincipal() instanceof AppUser appUser
+            if (!(context.getPrincipal().getPrincipal() instanceof AppUser appUser
                     && clientId.equals(appUser.clientId())
                     && userDetailsService.canAccess(username, clientId))) {
                 audit.record(Event.TOKEN_DENIED, username, clientId, grant);
@@ -75,7 +74,7 @@ public class CustomTokenConfig {
             }
 
             // Buscar usuario
-            var user = machine ? null : userServiceAdapter.findByUsername(username, clientId).orElse(null);
+            var user = userServiceAdapter.findByUsername(username, clientId).orElse(null);
 
             if (user != null) {
                 var email = user.email();
@@ -98,7 +97,7 @@ public class CustomTokenConfig {
             context.getClaims().claim("roles", authorities);
 
             if ("access_token".equals(context.getTokenType().getValue())) {
-                audit.record(Event.TOKEN_ISSUED, machine ? null : username, clientId, grant);
+                audit.record(Event.TOKEN_ISSUED, username, clientId, grant);
             }
         };
     }
