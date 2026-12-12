@@ -187,6 +187,14 @@ class AccessControlTest {
         }
     }
 
+    @Test
+    void loginWithoutCsrfTokenIsRejected() throws Exception {
+        send(request("/login"));
+        send(form("/login", "username=" + user.getUsername() + "&password=" + PASSWORD));
+
+        assertTrue(location(authorize(own)).contains("/login"));
+    }
+
     private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {
         return users.save(new UserJpaEntity(name, name + "@example.test", encoder.encode(PASSWORD), name, true,
                 new HashSet<>(userRoles), LocalDateTime.now(), LocalDateTime.now()));
@@ -220,8 +228,8 @@ class AccessControlTest {
     }
 
     private HttpResponse<String> login(String username, String extra) throws Exception {
-        send(request("/login"));
-        return send(form("/login", "username=" + username + "&password=" + PASSWORD + extra));
+        var csrf = find("name=\"_csrf\" value=\"([^\"]+)\"", send(request("/login")).body());
+        return send(form("/login", "username=" + username + "&password=" + PASSWORD + "&_csrf=" + csrf + extra));
     }
 
     private HttpResponse<String> authorize(String app) throws Exception {
