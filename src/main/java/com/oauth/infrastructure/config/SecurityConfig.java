@@ -142,6 +142,7 @@ public class SecurityConfig {
                                                 .permitAll()
                                                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                                                 .requestMatchers("/api/**").authenticated()
+                                                .requestMatchers(HttpMethod.POST, "/user").hasRole("ADMIN")
                                                 .requestMatchers("/user/**").authenticated()
                                                 .anyRequest().authenticated())
                                 .formLogin(form -> form

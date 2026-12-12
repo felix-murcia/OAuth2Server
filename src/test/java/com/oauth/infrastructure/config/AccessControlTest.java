@@ -123,6 +123,15 @@ class AccessControlTest {
         assertEquals(400, refresh(refreshToken).statusCode());
     }
 
+    @Test
+    void ordinaryUserCannotCreateUsers() throws Exception {
+        login(user.getUsername(), "");
+        var name = "new-" + UUID.randomUUID().toString().substring(0, 8);
+
+        assertEquals(403, createUser(name).statusCode());
+        assertTrue(users.findByUsername(name).isEmpty());
+    }
+
     private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {
         return users.save(new UserJpaEntity(name, name + "@example.test", encoder.encode(PASSWORD), name, true,
                 new HashSet<>(userRoles), LocalDateTime.now(), LocalDateTime.now()));
