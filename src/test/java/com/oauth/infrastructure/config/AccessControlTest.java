@@ -170,6 +170,23 @@ class AccessControlTest {
         }
     }
 
+    @Test
+    void internalEndpointsAreNotPublic() throws Exception {
+        for (var path : new String[] { "/actuator", "/swagger-ui/index.html", "/v3/api-docs", "/cualquier-ruta" }) {
+            assertEquals(302, send(request(path)).statusCode(), path);
+        }
+        assertEquals(200, send(request("/actuator/health")).statusCode());
+    }
+
+    @Test
+    void ordinaryUserCannotReadInternalEndpoints() throws Exception {
+        login(user.getUsername(), "");
+
+        for (var path : new String[] { "/actuator", "/swagger-ui/index.html", "/v3/api-docs" }) {
+            assertEquals(403, send(request(path)).statusCode(), path);
+        }
+    }
+
     private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {
         return users.save(new UserJpaEntity(name, name + "@example.test", encoder.encode(PASSWORD), name, true,
                 new HashSet<>(userRoles), LocalDateTime.now(), LocalDateTime.now()));

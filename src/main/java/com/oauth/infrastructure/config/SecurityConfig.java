@@ -110,21 +110,6 @@ public class SecurityConfig {
                 http
                                 .addFilterBefore(clientIdExtractorFilter,
                                                 org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
-                                .securityMatcher(
-                                                "/",
-                                                "/login",
-                                                "/oauth2/login",
-                                                "/logout",
-                                                "/css/**",
-                                                "/js/**",
-                                                "/images/**",
-                                                "/webjars/**",
-                                                "/favicon.ico",
-                                                "/error",
-                                                "/invalid-application",
-                                                "/h2-console/**",
-                                                "/api/**",
-                                                "/user/**")
                                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                                 .csrf(csrf -> csrf
                                                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
@@ -145,6 +130,10 @@ public class SecurityConfig {
                                                                 "/logout")
                                                 .permitAll()
                                                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                                                .requestMatchers("/actuator/health/**").permitAll()
+                                                .requestMatchers("/actuator/**", "/swagger-ui/**", "/swagger-ui.html",
+                                                                "/v3/api-docs/**", "/api-docs/**")
+                                                .hasRole("ADMIN")
                                                 .requestMatchers("/api/**").authenticated()
                                                 .requestMatchers(HttpMethod.POST, "/user").hasRole("ADMIN")
                                                 .requestMatchers("/user/**").authenticated()
