@@ -100,6 +100,29 @@ class AccessControlTest {
         assertEquals(403, authorize(own).statusCode());
     }
 
+    @Test
+    void refreshWorksWhileTheUserKeepsAccess() throws Exception {
+        var refreshToken = obtainRefreshToken();
+
+        assertEquals(200, refresh(refreshToken).statusCode());
+    }
+
+    @Test
+    void disabledUserCannotRefresh() throws Exception {
+        var refreshToken = obtainRefreshToken();
+        disable();
+
+        assertEquals(400, refresh(refreshToken).statusCode());
+    }
+
+    @Test
+    void removedMemberCannotRefresh() throws Exception {
+        var refreshToken = obtainRefreshToken();
+        memberships.delete(membership);
+
+        assertEquals(400, refresh(refreshToken).statusCode());
+    }
+
     private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {
         return users.save(new UserJpaEntity(name, name + "@example.test", encoder.encode(PASSWORD), name, true,
                 new HashSet<>(userRoles), LocalDateTime.now(), LocalDateTime.now()));

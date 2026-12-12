@@ -6,11 +6,15 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.oauth.infrastructure.input.UserServiceAdapter;
+import com.oauth.infrastructure.security.CustomUserDetailsService;
 
 @Configuration
 @Slf4j
@@ -18,8 +22,11 @@ public class CustomTokenConfig {
 
     private final UserServiceAdapter userServiceAdapter;
 
-    public CustomTokenConfig(UserServiceAdapter userServiceAdapter) {
+    private final CustomUserDetailsService userDetailsService;
+
+    public CustomTokenConfig(UserServiceAdapter userServiceAdapter, CustomUserDetailsService userDetailsService) {
         this.userServiceAdapter = userServiceAdapter;
+        this.userDetailsService = userDetailsService;
     }
 
     @Bean
@@ -41,6 +48,12 @@ public class CustomTokenConfig {
             }
 
             var username = context.getPrincipal().getName();
+
+            // Al canjear el código y al renovar: el usuario debe conservar el acceso
+            if (!AuthorizationGrantType.CLIENT_CREDENTIALS.equals(context.getAuthorizationGrantType())
+                    && !userDetailsService.canAccess(username, context.getRegisteredClient().getClientId())) {
+                throw new OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_GRANT);
+            }
 
             // Buscar usuario
             var user = userServiceAdapter.findByUsername(username).orElse(null);
