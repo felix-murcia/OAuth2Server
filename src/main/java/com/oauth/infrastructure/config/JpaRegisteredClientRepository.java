@@ -12,7 +12,6 @@ import org.springframework.security.oauth2.server.authorization.settings.ClientS
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
 
 import java.time.Duration;
-import java.util.UUID;
 
 @Slf4j
 public class JpaRegisteredClientRepository implements RegisteredClientRepository {
@@ -58,7 +57,7 @@ public class JpaRegisteredClientRepository implements RegisteredClientRepository
             encodedSecret = passwordEncoder.encode(encodedSecret);
         }
 
-        var builder = RegisteredClient.withId(UUID.nameUUIDFromBytes(app.getClientId().getBytes()).toString())
+        var builder = RegisteredClient.withId(app.getClientId())
                 .clientId(app.getClientId())
                 .clientSecret(encodedSecret)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
