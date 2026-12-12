@@ -269,6 +269,9 @@ class AccessControlTest {
         var info = send(request("/userinfo").header("Authorization", "Bearer " + accessToken)).body();
 
         assertTrue(info.contains("\"preferred_username\":\"" + user.getUsername() + "\""), "falta preferred_username");
+        // El identificador no puede ser el email: cambia y se puede reasignar
+        assertTrue(info.contains("\"sub\":\"" + user.getId() + "\""), info);
+        assertTrue(info.contains("\"email\":\"" + user.getEmail() + "\""), info);
     }
 
     @Test

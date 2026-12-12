@@ -76,7 +76,7 @@ public class CustomTokenConfig {
                 var name = user.fullName() != null ? user.fullName() : username;
 
                 // Añadir claims directamente
-                context.getClaims().claim("sub", email);
+                context.getClaims().claim("sub", String.valueOf(user.id()));
                 context.getClaims().claim("email", email);
                 context.getClaims().claim("name", name);
                 context.getClaims().claim("preferred_username", username);
