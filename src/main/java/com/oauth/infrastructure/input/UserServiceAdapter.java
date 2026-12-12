@@ -19,12 +19,8 @@ public class UserServiceAdapter {
         this.userUseCase = userUseCase;
     }
 
-    public Optional<UserDomain> findByUsername(String username) {
-        return userUseCase.findByUsername(username);
-    }
-
-    public Optional<UserDomain> findByEmail(String email) {
-        return userUseCase.findByEmail(email);
+    public Optional<UserDomain> findByUsername(String username, String clientId) {
+        return userUseCase.findByUsername(username, clientId);
     }
 
     public Optional<UserDomain> findById(Long id) {

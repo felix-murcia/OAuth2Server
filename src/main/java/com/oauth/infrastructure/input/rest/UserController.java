@@ -40,7 +40,8 @@ public class UserController {
 
     @GetMapping("/me")
     public GetUserDto me(@AuthenticationPrincipal org.springframework.security.core.userdetails.UserDetails authenticatedUser) {
-        var result = getUserUseCase.findByUsername(authenticatedUser.getUsername());
+        var result = getUserUseCase.findByUsername(authenticatedUser.getUsername(),
+                authenticatedUser instanceof com.oauth.infrastructure.security.AppUser appUser ? appUser.clientId() : null);
         return userDtoMapper.toGetUserDto(result.orElseThrow());
     }
 }

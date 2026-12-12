@@ -1,8 +1,6 @@
 package com.oauth.infrastructure.output.database;
 
 import java.time.LocalDateTime;
-import java.util.HashSet;
-import java.util.Set;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,7 +8,6 @@ import jakarta.persistence.EntityListeners;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 import org.springframework.data.annotation.CreatedDate;
@@ -45,9 +42,6 @@ public class ApplicationJpaEntity implements java.io.Serializable {
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
-
-    @OneToMany(mappedBy = "application")
-    private Set<UsuarioAplicacionJpaEntity> usuarioAplicaciones = new HashSet<>();
 
     public ApplicationJpaEntity() {
     }
@@ -113,14 +107,6 @@ public class ApplicationJpaEntity implements java.io.Serializable {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
-    }
-
-    public Set<UsuarioAplicacionJpaEntity> getUsuarioAplicaciones() {
-        return usuarioAplicaciones;
-    }
-
-    public void setUsuarioAplicaciones(Set<UsuarioAplicacionJpaEntity> usuarioAplicaciones) {
-        this.usuarioAplicaciones = usuarioAplicaciones;
     }
 
     @Override

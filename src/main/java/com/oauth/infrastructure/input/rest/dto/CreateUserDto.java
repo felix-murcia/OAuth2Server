@@ -28,6 +28,8 @@ public class CreateUserDto {
     @Size(min = 8, max = 72)
     private String password;
     private String password2;
+    /** Aplicación del usuario; sin ella se crea una cuenta de administración. */
+    private String clientId;
 
     @AssertTrue(message = "password2 no coincide con password")
     private boolean isPasswordConfirmed() {

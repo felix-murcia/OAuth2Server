@@ -7,7 +7,6 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -61,7 +60,7 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
         var application = extractClientId(authentication);
 
         var ip = details instanceof ApplicationDetailsDTO appDetails ? appDetails.remoteAddress() : "";
-        var attemptKey = username.toLowerCase(java.util.Locale.ROOT) + "|" + ip;
+        var attemptKey = username.toLowerCase(java.util.Locale.ROOT) + "|" + application + "|" + ip;
         if (limiter.isBlocked(attemptKey)) {
             audit.record(Event.LOGIN_BLOCKED, username, application, null);
             log.warn("Login bloqueado por exceso de intentos desde {}", ip);
@@ -69,26 +68,11 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
         }
 
         try {
-            // ========== BÚSQUEDA DE USUARIO ==========
-            UserDetails user;
-            if (StringUtils.hasText(application)) {
-                try {
-                    user = userDetailsService.loadUserByUsernameAndApplication(username, application);
-                } catch (UsernameNotFoundException e) {
-                    throw e;
-                }
-            } else {
-                log.debug("Buscando usuario global (sin aplicación)");
-                try {
-                    user = userDetailsService.loadUserByUsername(username);
-                } catch (UsernameNotFoundException e) {
-                    throw e;
-                }
-            }
+            var user = userDetailsService.loadUser(username, StringUtils.hasText(application) ? application : null);
 
             var passwordMatches = passwordEncoder.matches(password, user.getPassword());
 
-            if (!passwordMatches) {
+            if (!passwordMatches || !user.isEnabled()) {
                 throw new BadCredentialsException("Invalid credentials");
             }
 

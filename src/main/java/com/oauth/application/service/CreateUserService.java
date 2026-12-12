@@ -22,6 +22,6 @@ public class CreateUserService implements CreateUserUseCase {
         return createUserRepositoryPort.save(new UserDomain(user.id(), user.username(),
                 passwordEncoder.encode(user.password()), user.email(), user.fullName(), user.roles(), user.enabled(),
                 user.accountNonExpired(), user.accountNonLocked(), user.credentialsNonExpired(), user.createdAt(),
-                user.updatedAt()));
+                user.updatedAt(), user.clientId()));
     }
 }

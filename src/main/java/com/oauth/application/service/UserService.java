@@ -15,18 +15,13 @@ public class UserService implements GetUserUseCase {
     }
 
     @Override
-    public Optional<UserDomain> findByUsername(String username) {
-        return userRepositoryPort.findByUsername(username);
+    public Optional<UserDomain> findByUsername(String username, String clientId) {
+        return userRepositoryPort.findByUsername(username, clientId);
     }
 
     @Override
     public Optional<UserDomain> findById(Long id) {
         return userRepositoryPort.findById(id);
-    }
-
-    @Override
-    public Optional<UserDomain> findByEmail(String email) {
-        return userRepositoryPort.findByEmail(email);
     }
 
     @Override

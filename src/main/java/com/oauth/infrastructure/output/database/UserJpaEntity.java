@@ -16,6 +16,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
@@ -26,7 +27,10 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 @Entity
-@Table(name = "usuarios")
+@Table(name = "usuarios", uniqueConstraints = {
+        @UniqueConstraint(columnNames = { "application_id", "username" }),
+        @UniqueConstraint(columnNames = { "application_id", "email" })
+})
 @EntityListeners(AuditingEntityListener.class)
 public class UserJpaEntity implements UserDetails {
 
@@ -36,10 +40,10 @@ public class UserJpaEntity implements UserDetails {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 50)
+    @Column(nullable = false, length = 50)
     private String username;
 
-    @Column(nullable = false, unique = true, length = 100)
+    @Column(nullable = false, length = 100)
     private String email;
 
     @Column(nullable = false)
@@ -57,6 +61,11 @@ public class UserJpaEntity implements UserDetails {
 
     @Column(name = "last_password_change_at", nullable = false)
     private LocalDateTime lastPasswordChangeAt = LocalDateTime.now();
+
+    /** Aplicación a la que pertenece; null en las cuentas de administración de OAuth2Server. */
+    @ManyToOne
+    @JoinColumn(name = "application_id")
+    private ApplicationJpaEntity application;
 
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "usuario_rol", joinColumns = @JoinColumn(name = "usuario_id"), inverseJoinColumns = @JoinColumn(name = "rol_id"), uniqueConstraints = @UniqueConstraint(columnNames = {
@@ -148,6 +157,14 @@ public class UserJpaEntity implements UserDetails {
 
     public void setLastPasswordChangeAt(LocalDateTime lastPasswordChangeAt) {
         this.lastPasswordChangeAt = lastPasswordChangeAt;
+    }
+
+    public ApplicationJpaEntity getApplication() {
+        return application;
+    }
+
+    public void setApplication(ApplicationJpaEntity application) {
+        this.application = application;
     }
 
     // Spring Security

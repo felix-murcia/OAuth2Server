@@ -15,7 +15,8 @@ public record UserDomain(
         boolean accountNonLocked,
         boolean credentialsNonExpired,
         String createdAt,
-        String updatedAt) {
+        String updatedAt,
+        String clientId) {
 
     public UserDomain {
         if (Optional.ofNullable(username).isEmpty()) {

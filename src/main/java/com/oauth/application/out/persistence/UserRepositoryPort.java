@@ -11,9 +11,7 @@ public interface UserRepositoryPort {
 
     Optional<UserDomain> findById(Long id);
 
-    Optional<UserDomain> findByUsername(String username);
-
-    Optional<UserDomain> findByEmail(String email);
+    Optional<UserDomain> findByUsername(String username, String clientId);
 
     UserDomain save(UserDomain user);
 

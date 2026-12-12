@@ -9,6 +9,8 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.oauth.infrastructure.security.AccessAudit;
+import com.oauth.infrastructure.security.AppUser;
+import org.springframework.security.core.context.SecurityContextHolder;
 import com.oauth.infrastructure.security.AccessAudit.Event;
 import com.oauth.infrastructure.security.CustomUserDetailsService;
 
@@ -40,6 +42,13 @@ public class ApplicationAccessFilter extends OncePerRequestFilter {
         if (!authorizationEndpoint.matches(request) || clientId == null
                 || authentication == null || !authentication.isAuthenticated()
                 || authentication instanceof AnonymousAuthenticationToken) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        // La sesión es de otra aplicación: hay que volver a identificarse
+        if (!(authentication.getPrincipal() instanceof AppUser appUser) || !clientId.equals(appUser.clientId())) {
+            SecurityContextHolder.clearContext();
             filterChain.doFilter(request, response);
             return;
         }

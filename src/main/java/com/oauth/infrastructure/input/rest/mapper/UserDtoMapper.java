@@ -35,7 +35,8 @@ public class UserDtoMapper {
                 true,
                 true,
                 Instant.now().toString(),
-                Instant.now().toString());
+                Instant.now().toString(),
+                createUserDto.getClientId());
     }
 
     // toUserDomain(GetUserDto) is not valid since UserDomain does not allow null
