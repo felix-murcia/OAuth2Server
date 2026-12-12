@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.oauth.application.out.persistence.UserApplicationRepositoryPort;
 import com.oauth.domain.ApplicationDomain;
@@ -43,6 +44,8 @@ public class UserApplicationRepositoryAdapter implements UserApplicationReposito
                 .map(this::toDomain).collect(Collectors.toList());
     }
 
+    // El mapeo recorre relaciones LAZY y el login se ejecuta fuera de una sesión JPA
+    @Transactional(readOnly = true)
     @Override
     public Optional<UserApplicationDomain> findByUsuarioIdAndApplicationId(Long usuarioId, Long applicationId) {
         return usuarioAplicacionRepository.findByUsuarioIdAndApplicationId(usuarioId, applicationId)
