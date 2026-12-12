@@ -217,6 +217,19 @@ class AccessControlTest {
         assertTrue(info.contains("\"preferred_username\":\"" + user.getUsername() + "\""), "falta preferred_username");
     }
 
+    @Test
+    void forgedForwardedAddressesDoNotEvadeTheBlock() throws Exception {
+        for (var i = 0; i < 6; i++) {
+            var csrf = find("name=\"_csrf\" value=\"([^\"]+)\"", send(request("/login")).body());
+            var password = i < 5 ? "mala" : PASSWORD;
+            var response = send(form("/login", "username=" + user.getUsername() + "&password=" + password + "&_csrf=" + csrf)
+                    .header("X-Forwarded-For", "198.51.100." + i).header("CF-Connecting-IP", "203.0.113.9"));
+            if (i == 5) {
+                assertTrue(location(response).endsWith("/login?error"), location(response));
+            }
+        }
+    }
+
     private UserJpaEntity newUser(String name, Set<RoleJpaEntity> userRoles) {
         return users.save(new UserJpaEntity(name, name + "@example.test", encoder.encode(PASSWORD), name, true,
                 new HashSet<>(userRoles), LocalDateTime.now(), LocalDateTime.now()));
