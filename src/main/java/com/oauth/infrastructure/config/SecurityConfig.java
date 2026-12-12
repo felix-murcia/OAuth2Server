@@ -1,5 +1,6 @@
 package com.oauth.infrastructure.config;
 
+import com.oauth.infrastructure.security.AccessAudit;
 import com.oauth.infrastructure.security.ApplicationAuthenticationDetailsSource;
 import com.oauth.infrastructure.security.CustomUserDetailsService;
 import com.oauth.infrastructure.security.filter.ApplicationAccessFilter;
@@ -88,14 +89,14 @@ public class SecurityConfig {
         @Bean
         @Order(1)
         public SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http,
-                        CustomUserDetailsService userDetailsService) throws Exception {
+                        CustomUserDetailsService userDetailsService, AccessAudit audit) throws Exception {
                 OAuth2AuthorizationServerConfiguration.applyDefaultSecurity(http);
                 http.getConfigurer(OAuth2AuthorizationServerConfigurer.class)
                                 .oidc(Customizer.withDefaults());
 
                 http.headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(FRAME_POLICY)));
 
-                http.addFilterAfter(new ApplicationAccessFilter(userDetailsService), SecurityContextHolderFilter.class);
+                http.addFilterAfter(new ApplicationAccessFilter(userDetailsService, audit), SecurityContextHolderFilter.class);
 
                 http.exceptionHandling(exceptions -> exceptions
                                 .authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/login")));
@@ -106,7 +107,7 @@ public class SecurityConfig {
 
         @Bean
         @Order(2)
-        public SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) throws Exception {
+        public SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http, AccessAudit audit) throws Exception {
                 http
                                 .addFilterBefore(clientIdExtractorFilter,
                                                 org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
@@ -145,6 +146,12 @@ public class SecurityConfig {
                                                 .failureUrl("/login?error")
                                                 .permitAll())
                                 .logout(logout -> logout
+                                                .addLogoutHandler((request, response, authentication) -> {
+                                                        if (authentication != null) {
+                                                                audit.record(AccessAudit.Event.LOGOUT,
+                                                                                authentication.getName(), null, null);
+                                                        }
+                                                })
                                                 .logoutSuccessUrl("/login?logout=true")
                                                 .permitAll())
                                 .sessionManagement(session -> session

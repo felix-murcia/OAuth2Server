@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import com.oauth.infrastructure.output.database.dto.ApplicationDetailsDTO;
+import com.oauth.infrastructure.security.AccessAudit.Event;
 
 @Component
 public class AppAwareAuthenticationProvider implements AuthenticationProvider {
@@ -24,12 +25,15 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
     private final PasswordEncoder passwordEncoder;
 
     private final LoginAttemptLimiter limiter;
+    private final AccessAudit audit;
 
     public AppAwareAuthenticationProvider(
             CustomUserDetailsService userDetailsService,
             PasswordEncoder passwordEncoder,
-            LoginAttemptLimiter limiter) {
+            LoginAttemptLimiter limiter,
+            AccessAudit audit) {
         this.limiter = limiter;
+        this.audit = audit;
         this.userDetailsService = userDetailsService;
         this.passwordEncoder = passwordEncoder;
     }
@@ -59,6 +63,7 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
         var ip = details instanceof ApplicationDetailsDTO appDetails ? appDetails.remoteAddress() : "";
         var attemptKey = username.toLowerCase(java.util.Locale.ROOT) + "|" + ip;
         if (limiter.isBlocked(attemptKey)) {
+            audit.record(Event.LOGIN_BLOCKED, username, application, null);
             log.warn("Login bloqueado por exceso de intentos desde {}", ip);
             throw new BadCredentialsException("Invalid credentials");
         }
@@ -88,6 +93,7 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
             }
 
             limiter.succeeded(attemptKey);
+            audit.record(Event.LOGIN_OK, username, application, null);
 
             var authenticatedToken = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
             authenticatedToken.setDetails(authentication.getDetails());
@@ -98,10 +104,12 @@ public class AppAwareAuthenticationProvider implements AuthenticationProvider {
 
         } catch (UsernameNotFoundException e) {
             limiter.failed(attemptKey);
+            audit.record(Event.LOGIN_FAILED, username, application, null);
             log.error("Usuario no encontrado: '{}' para aplicación: '{}' - {}", username, application, e.getMessage());
             throw new BadCredentialsException("Invalid credentials");
         } catch (Exception e) {
             limiter.failed(attemptKey);
+            audit.record(Event.LOGIN_FAILED, username, application, null);
             log.error("Error inesperado durante autenticación: {}", e.getMessage(), e);
             throw new BadCredentialsException("Authentication failed: " + e.getMessage());
         }

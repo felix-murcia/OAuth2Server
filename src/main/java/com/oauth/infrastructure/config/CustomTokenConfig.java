@@ -14,6 +14,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.oauth.infrastructure.input.UserServiceAdapter;
+import com.oauth.infrastructure.security.AccessAudit;
+import com.oauth.infrastructure.security.AccessAudit.Event;
 import com.oauth.infrastructure.security.CustomUserDetailsService;
 
 @Configuration
@@ -24,7 +26,11 @@ public class CustomTokenConfig {
 
     private final CustomUserDetailsService userDetailsService;
 
-    public CustomTokenConfig(UserServiceAdapter userServiceAdapter, CustomUserDetailsService userDetailsService) {
+    private final AccessAudit audit;
+
+    public CustomTokenConfig(UserServiceAdapter userServiceAdapter, CustomUserDetailsService userDetailsService,
+            AccessAudit audit) {
+        this.audit = audit;
         this.userServiceAdapter = userServiceAdapter;
         this.userDetailsService = userDetailsService;
     }
@@ -49,9 +55,13 @@ public class CustomTokenConfig {
 
             var username = context.getPrincipal().getName();
 
+            var clientId = context.getRegisteredClient().getClientId();
+            var grant = context.getAuthorizationGrantType().getValue();
+            var machine = AuthorizationGrantType.CLIENT_CREDENTIALS.equals(context.getAuthorizationGrantType());
+
             // Al canjear el código y al renovar: el usuario debe conservar el acceso
-            if (!AuthorizationGrantType.CLIENT_CREDENTIALS.equals(context.getAuthorizationGrantType())
-                    && !userDetailsService.canAccess(username, context.getRegisteredClient().getClientId())) {
+            if (!machine && !userDetailsService.canAccess(username, clientId)) {
+                audit.record(Event.TOKEN_DENIED, username, clientId, grant);
                 throw new OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_GRANT);
             }
 
@@ -77,6 +87,10 @@ public class CustomTokenConfig {
                     .map(GrantedAuthority::getAuthority)
                     .collect(Collectors.toSet());
             context.getClaims().claim("roles", authorities);
+
+            if ("access_token".equals(context.getTokenType().getValue())) {
+                audit.record(Event.TOKEN_ISSUED, machine ? null : username, clientId, grant);
+            }
         };
     }
 }

@@ -8,6 +8,8 @@ import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.oauth.infrastructure.security.AccessAudit;
+import com.oauth.infrastructure.security.AccessAudit.Event;
 import com.oauth.infrastructure.security.CustomUserDetailsService;
 
 import jakarta.servlet.FilterChain;
@@ -21,7 +23,10 @@ public class ApplicationAccessFilter extends OncePerRequestFilter {
     private final RequestMatcher authorizationEndpoint = new AntPathRequestMatcher("/oauth2/authorize");
     private final CustomUserDetailsService userDetailsService;
 
-    public ApplicationAccessFilter(CustomUserDetailsService userDetailsService) {
+    private final AccessAudit audit;
+
+    public ApplicationAccessFilter(CustomUserDetailsService userDetailsService, AccessAudit audit) {
+        this.audit = audit;
         this.userDetailsService = userDetailsService;
     }
 
@@ -32,14 +37,24 @@ public class ApplicationAccessFilter extends OncePerRequestFilter {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         var clientId = request.getParameter("client_id");
 
-        if (authorizationEndpoint.matches(request) && clientId != null
-                && authentication != null && authentication.isAuthenticated()
-                && !(authentication instanceof AnonymousAuthenticationToken)
-                && !userDetailsService.canAccess(authentication.getName(), clientId)) {
+        if (!authorizationEndpoint.matches(request) || clientId == null
+                || authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        if (!userDetailsService.canAccess(authentication.getName(), clientId)) {
+            audit.record(Event.ACCESS_DENIED, authentication.getName(), clientId, null);
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "No tienes acceso a esta aplicación");
             return;
         }
 
         filterChain.doFilter(request, response);
+
+        var location = response.getHeader("Location");
+        if (location != null && (location.contains("?code=") || location.contains("&code="))) {
+            audit.record(Event.ACCESS_GRANTED, authentication.getName(), clientId, null);
+        }
     }
 }
