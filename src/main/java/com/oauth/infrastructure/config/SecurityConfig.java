@@ -24,7 +24,6 @@ import org.springframework.security.web.authentication.SavedRequestAwareAuthenti
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
-import org.springframework.security.web.firewall.StrictHttpFirewall;
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configuration.OAuth2AuthorizationServerConfiguration;
 
 import org.springframework.web.cors.CorsConfiguration;
@@ -59,17 +58,6 @@ public class SecurityConfig {
                 this.applicationAuthenticationDetailsSource = applicationAuthenticationDetailsSource;
                 this.clientIdExtractorFilter = clientIdExtractorFilter;
                 log.debug("[SecurityConfig] Initialized");
-        }
-
-        @Bean
-        public StrictHttpFirewall httpFirewall() {
-                var firewall = new StrictHttpFirewall();
-                firewall.setAllowSemicolon(true);
-                firewall.setAllowUrlEncodedPercent(true);
-                firewall.setAllowUrlEncodedSlash(false);
-                firewall.setAllowBackSlash(false);
-                firewall.setAllowUrlEncodedDoubleSlash(false);
-                return firewall;
         }
 
         @Bean
