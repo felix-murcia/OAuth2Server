@@ -70,18 +70,6 @@ jobs:
           JWT_AUDIENCE: oauth2-client
           ISSUER_URL: http://localhost:8080
           
-          # ===== CLIENTE CINE-PLATFORM =====
-          CINE_PLATFORM_SECRET: cine-platform-ci-secret-123
-          CINE_PLATFORM_REDIRECT_URI: http://localhost:3000/callback
-          
-          # ===== CLIENTE TRANSCRIBERAPP =====
-          TRANSCRIBERAPP_SECRET: transcriberapp-ci-secret-456
-          TRANSCRIBERAPP_REDIRECT_URI: http://localhost:3001/callback
-          
-          # ===== CLIENTE POR DEFECTO (si se necesita) =====
-          DEFAULT_CLIENT_ID: default-ci-client
-          DEFAULT_CLIENT_SECRET: default-ci-secret-789
-          
           # ===== USUARIOS POR DEFECTO =====
           DEFAULT_ADMIN_USERNAME: admin
           DEFAULT_ADMIN_PASSWORD: admin
@@ -133,18 +121,6 @@ jobs:
           JWT_SIGNING_KEY: dev-jwt-signing-key-for-ci-tests-123456
           JWT_AUDIENCE: oauth2-client
           ISSUER_URL: http://localhost:8080
-          
-          # ===== CLIENTE CINE-PLATFORM =====
-          CINE_PLATFORM_SECRET: cine-platform-ci-secret-123
-          CINE_PLATFORM_REDIRECT_URI: http://localhost:3000/callback
-          
-          # ===== CLIENTE TRANSCRIBERAPP =====
-          TRANSCRIBERAPP_SECRET: transcriberapp-ci-secret-456
-          TRANSCRIBERAPP_REDIRECT_URI: http://localhost:3001/callback
-          
-          # ===== CLIENTE POR DEFECTO (si se necesita) =====
-          DEFAULT_CLIENT_ID: default-ci-client
-          DEFAULT_CLIENT_SECRET: default-ci-secret-789
           
           # ===== USUARIOS POR DEFECTO =====
           DEFAULT_ADMIN_USERNAME: admin
@@ -198,18 +174,6 @@ jobs:
           JWT_AUDIENCE: oauth2-client
           ISSUER_URL: http://localhost:8080
           
-          # ===== CLIENTE CINE-PLATFORM =====
-          CINE_PLATFORM_SECRET: cine-platform-ci-secret-123
-          CINE_PLATFORM_REDIRECT_URI: http://localhost:3000/callback
-          
-          # ===== CLIENTE TRANSCRIBERAPP =====
-          TRANSCRIBERAPP_SECRET: transcriberapp-ci-secret-456
-          TRANSCRIBERAPP_REDIRECT_URI: http://localhost:3001/callback
-          
-          # ===== CLIENTE POR DEFECTO (si se necesita) =====
-          DEFAULT_CLIENT_ID: default-ci-client
-          DEFAULT_CLIENT_SECRET: default-ci-secret-789
-          
           # ===== USUARIOS POR DEFECTO =====
           DEFAULT_ADMIN_USERNAME: admin
           DEFAULT_ADMIN_PASSWORD: admin
@@ -261,18 +225,6 @@ jobs:
           JWT_SIGNING_KEY: dev-jwt-signing-key-for-ci-tests-123456
           JWT_AUDIENCE: oauth2-client
           ISSUER_URL: http://localhost:8080
-          
-          # ===== CLIENTE CINE-PLATFORM =====
-          CINE_PLATFORM_SECRET: cine-platform-ci-secret-123
-          CINE_PLATFORM_REDIRECT_URI: http://localhost:3000/callback
-          
-          # ===== CLIENTE TRANSCRIBERAPP =====
-          TRANSCRIBERAPP_SECRET: transcriberapp-ci-secret-456
-          TRANSCRIBERAPP_REDIRECT_URI: http://localhost:3001/callback
-          
-          # ===== CLIENTE POR DEFECTO (si se necesita) =====
-          DEFAULT_CLIENT_ID: default-ci-client
-          DEFAULT_CLIENT_SECRET: default-ci-secret-789
           
           # ===== USUARIOS POR DEFECTO =====
           DEFAULT_ADMIN_USERNAME: admin
@@ -336,12 +288,6 @@ jobs:
           JWT_SIGNING_KEY: dev-jwt-signing-key-for-ci-tests-123456
           JWT_AUDIENCE: oauth2-client
           ISSUER_URL: http://localhost:8080
-          CINE_PLATFORM_SECRET: cine-platform-ci-secret-123
-          CINE_PLATFORM_REDIRECT_URI: http://localhost:3000/callback
-          TRANSCRIBERAPP_SECRET: transcriberapp-ci-secret-456
-          TRANSCRIBERAPP_REDIRECT_URI: http://localhost:3001/callback
-          DEFAULT_CLIENT_ID: default-ci-client
-          DEFAULT_CLIENT_SECRET: default-ci-secret-789
           DEFAULT_ADMIN_USERNAME: admin
           DEFAULT_ADMIN_PASSWORD: admin
           DEFAULT_USER_USERNAME: user
