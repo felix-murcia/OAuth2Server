@@ -14,6 +14,6 @@ public class ApplicationAuthenticationDetailsSource
     @Override
     public ApplicationDetailsDTO buildDetails(HttpServletRequest context) {
         String clientId = (String) context.getAttribute("CLIENT_ID");
-        return new ApplicationDetailsDTO(clientId, context.getRemoteAddr());
+        return new ApplicationDetailsDTO(clientId, ClientIp.of(context));
     }
 }
