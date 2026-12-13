@@ -246,7 +246,7 @@ jobs:
 
       - name: Verify application starts
         run: |
-          java -jar target/oauth2server-0.0.1-SNAPSHOT.jar &
+          java -jar target/oauth2server-*.jar &
           APP_PID=$!
           for i in {1..60}; do
             if curl -s http://localhost:8080/login > /dev/null 2>&1; then
