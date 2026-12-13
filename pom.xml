@@ -14,7 +14,7 @@
 
     <groupId>com.oauth.rest</groupId>
     <artifactId>oauth2server</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>5.0.0</version>
     <name>OAuth2Server</name>
     <description>Implementación de la seguridad OAuth2 en API REST</description>
 
