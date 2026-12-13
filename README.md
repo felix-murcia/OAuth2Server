@@ -6,6 +6,9 @@
 [![PostgreSQL](https://img.shields.io/badge/postgresql-15-blue?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Flyway](https://img.shields.io/badge/flyway-migrations-CC0200?logo=flyway&logoColor=white)](https://flywaydb.org/)
 [![Maven](https://img.shields.io/badge/maven-3.9%2B-C71A36?logo=apachemaven&logoColor=white)](https://maven.apache.org/)
+[![Docker](https://img.shields.io/badge/docker-compose-2496ED?logo=docker&logoColor=white)](deploy/compose.yaml)
+[![Kubernetes](https://img.shields.io/badge/kubernetes-manifests-326CE5?logo=kubernetes&logoColor=white)](deploy/kubernetes)
+[![OpenID Connect](https://img.shields.io/badge/openid%20connect-1.0-F78C40?logo=openid&logoColor=white)](https://openid.net/developers/how-connect-works/)
 [![OAuth2 / PKCE](https://img.shields.io/badge/auth-OAuth2%20%2B%20PKCE-orange?logo=openid&logoColor=white)](#5-comprobar-el-inicio-de-sesión)
 [![Architecture](https://img.shields.io/badge/architecture-hexagonal-blueviolet)](#%EF%B8%8F-arquitectura)
 
