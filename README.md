@@ -1,5 +1,5 @@
 [![CI](https://github.com/felix-murcia/OAuth2Server/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/felix-murcia/OAuth2Server/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](#-licencia)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Java](https://img.shields.io/badge/java-21-ED8B00?logo=openjdk&logoColor=white)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/spring%20boot-3.5-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![Spring Authorization Server](https://img.shields.io/badge/spring%20authorization%20server-6DB33F?logo=spring&logoColor=white)](https://docs.spring.io/spring-security/reference/servlet/oauth2/authorization-server/index.html)
@@ -297,4 +297,4 @@ mvn test
 
 ## 📄 Licencia
 
-MIT
+[MIT](LICENSE)
