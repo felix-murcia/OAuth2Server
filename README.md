@@ -6,7 +6,7 @@
 [![PostgreSQL](https://img.shields.io/badge/postgresql-15-blue?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Flyway](https://img.shields.io/badge/flyway-migrations-CC0200?logo=flyway&logoColor=white)](https://flywaydb.org/)
 [![Maven](https://img.shields.io/badge/maven-3.9%2B-C71A36?logo=apachemaven&logoColor=white)](https://maven.apache.org/)
-[![OAuth2 / PKCE](https://img.shields.io/badge/auth-OAuth2%20%2B%20PKCE-orange?logo=openid&logoColor=white)](#flujo-authorization-code)
+[![OAuth2 / PKCE](https://img.shields.io/badge/auth-OAuth2%20%2B%20PKCE-orange?logo=openid&logoColor=white)](#5-comprobar-el-inicio-de-sesión)
 [![Architecture](https://img.shields.io/badge/architecture-hexagonal-blueviolet)](#%EF%B8%8F-arquitectura)
 
 # OAuth2Server
@@ -50,62 +50,188 @@ src/main/java/com/oauth/
 
 ---
 
-## 🚀 Inicio rápido
+## 🚀 Instalación paso a paso
+
+Con estos pasos tendrás el servidor funcionando con Docker, un usuario y una aplicación cliente que puede iniciar sesión.
 
 ### Requisitos
-- Java 21
-- Maven 3.9+
-- Docker y Docker Compose
 
-### Ejecutar en local
+- Git
+- Docker con Docker Compose v2
+- `openssl` y `basenc` (incluidos en Linux) para probar el inicio de sesión
+
+### 1. Descargar y configurar
 
 ```bash
-# 1. Clonar el proyecto
 git clone https://github.com/felix-murcia/OAuth2Server.git
 cd OAuth2Server
+cp deploy/.env.example deploy/.env
+sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=$(openssl rand -hex 24)/" deploy/.env
+```
 
-# 2. Arrancar un PostgreSQL
-docker run -d --name oauth2-db -p 5432:5432 \
+Revisa `deploy/.env`. Para una prueba local no hace falta cambiar nada más. Si el puerto 8080 está ocupado, cambia `PORT` y también `ISSUER_URL`.
+
+### 2. Arrancar
+
+```bash
+docker compose -f deploy/compose.yaml up -d --build --wait
+curl http://localhost:8080/actuator/health
+```
+
+La última orden debe responder `{"status":"UP"...}`. Al arrancar, Flyway crea el esquema; no carga usuarios, aplicaciones ni secretos.
+
+### 3. Registrar una aplicación cliente
+
+Las contraseñas y los secretos se guardan con BCrypt. Esta función genera el hash de un valor:
+
+```bash
+bcrypt() { printf '%s' "$1" | docker run --rm -i httpd:alpine htpasswd -niBC 10 x | cut -d: -f2 | tr -d '\n'; }
+db() { docker compose -f deploy/compose.yaml exec -T db psql -v ON_ERROR_STOP=1 -U oauth2 -d oauth2 "$@"; }
+```
+
+```bash
+CLIENT_SECRET=$(openssl rand -hex 24)
+echo "Secreto de application-1 (guárdalo): $CLIENT_SECRET"
+
+db -v secret="{bcrypt}$(bcrypt "$CLIENT_SECRET")" <<'SQL'
+INSERT INTO applications (name, client_id, client_secret, redirect_uri, description)
+VALUES ('application-1', 'application-1', :'secret', 'http://localhost:3000/callback', 'Primera aplicación');
+SQL
+```
+
+En una aplicación real, cambia la URL de callback por la suya. Debe coincidir exactamente con la que envíe.
+
+### 4. Crear los usuarios
+
+Cada usuario pertenece a una sola aplicación y solo puede iniciar sesión en ella.
+
+```bash
+read -rsp 'Contraseña para el usuario: ' USER_PASSWORD; echo
+
+db -v password="{bcrypt}$(bcrypt "$USER_PASSWORD")" <<'SQL'
+INSERT INTO usuarios (application_id, username, email, password)
+SELECT id, 'usuario1', 'usuario1@example.com', :'password' FROM applications WHERE client_id = 'application-1';
+
+INSERT INTO usuario_rol (usuario_id, rol_id)
+SELECT u.id, r.id FROM usuarios u, roles r WHERE u.username = 'usuario1' AND r.name = 'ROLE_USER';
+SQL
+```
+
+Para administrar el servidor (crear usuarios con `POST /user` o consultar `/actuator`) necesitas además un usuario sin aplicación y con `ROLE_ADMIN`:
+
+```bash
+read -rsp 'Contraseña para admin: ' ADMIN_PASSWORD; echo
+
+db -v password="{bcrypt}$(bcrypt "$ADMIN_PASSWORD")" <<'SQL'
+INSERT INTO usuarios (username, email, password) VALUES ('admin', 'admin@example.com', :'password');
+
+INSERT INTO usuario_rol (usuario_id, rol_id)
+SELECT u.id, r.id FROM usuarios u, roles r
+WHERE u.username = 'admin' AND u.application_id IS NULL AND r.name = 'ROLE_ADMIN';
+SQL
+```
+
+### 5. Comprobar el inicio de sesión
+
+Genera el `code_verifier`, el `code_challenge` y la URL de autorización:
+
+```bash
+CODE_VERIFIER=$(openssl rand -base64 48 | tr '+/' '-_' | tr -d '=\n')
+CODE_CHALLENGE=$(printf %s "$CODE_VERIFIER" | openssl dgst -sha256 -binary | basenc --base64url | tr -d '=\n')
+STATE=$(openssl rand -hex 16)
+echo "http://localhost:8080/oauth2/authorize?response_type=code&client_id=application-1&redirect_uri=http://localhost:3000/callback&scope=openid%20profile%20email&state=$STATE&code_challenge=$CODE_CHALLENGE&code_challenge_method=S256"
+```
+
+Abre esa URL en el navegador e inicia sesión con `usuario1`. El navegador irá a `http://localhost:3000/callback?code=...&state=...`. Aunque allí no haya nada escuchando, copia el valor de `code` de la barra de direcciones, comprueba que `state` es el tuyo y canjéalo (caduca a los pocos minutos):
+
+```bash
+read -rp 'code: ' CODE
+curl -X POST http://localhost:8080/oauth2/token \
+  -u "application-1:$CLIENT_SECRET" \
+  -d grant_type=authorization_code \
+  -d "code=$CODE" \
+  -d redirect_uri=http://localhost:3000/callback \
+  -d "code_verifier=$CODE_VERIFIER"
+```
+
+Si recibes `access_token`, `refresh_token` e `id_token`, la instalación funciona.
+
+### 6. Configurar tu aplicación
+
+| Ajuste | Valor |
+|--------|-------|
+| Issuer / descubrimiento | `http://localhost:8080` (`/.well-known/openid-configuration`) |
+| `client_id` | `application-1` |
+| Secreto | el generado en el paso 3 |
+| Flujo | Authorization Code con PKCE (`S256`) |
+| Scopes | `openid profile email` |
+
+Tu aplicación debe generar un `state` aleatorio en cada inicio de sesión, ligarlo al navegador y validarlo en el retorno. Aunque renueve el `refresh_token`, a los 30 días el usuario tiene que volver a entrar.
+
+---
+
+## 🌐 Puesta en producción
+
+1. Publica el servidor con **HTTPS** detrás de un proxy inverso o un túnel. El puerto solo escucha en `127.0.0.1`; el proxy debe sobrescribir las cabeceras `X-Forwarded-*`.
+2. Pon en `deploy/.env` la URL pública en `ISSUER_URL` y los orígenes reales en `CORS_ALLOWED_ORIGINS`, y vuelve a ejecutar `docker compose -f deploy/compose.yaml up -d --wait`.
+3. Desde fuera solo necesita ser accesible el inicio de sesión. Las aplicaciones de la misma máquina pueden llamar al resto por una red interna de Docker.
+4. Haz copias de seguridad de la base de datos y de la clave de firma, y guárdalas cifradas:
+
+```bash
+docker compose -f deploy/compose.yaml exec -T db pg_dump -U oauth2 oauth2 > oauth2.sql
+docker compose -f deploy/compose.yaml cp app:/app/keys/signing-key.jwk .
+```
+
+`docker compose -f deploy/compose.yaml down` detiene el servicio y conserva los datos. Con `-v` los **borra**.
+
+---
+
+## ☸️ Kubernetes
+
+Los manifiestos de `deploy/kubernetes` son un punto de partida; adáptalos a tu clúster.
+
+1. Construye la imagen y súbela a tu registro:
+   ```bash
+   docker build -f deploy/Dockerfile -t registry.example.com/oauth2server:latest .
+   docker push registry.example.com/oauth2server:latest
+   ```
+2. Cambia la imagen en `deploy/kubernetes/app.yaml` y las URL en `deploy/kubernetes/config.yaml`.
+3. Crea el espacio de nombres y el secreto (no lo guardes en un fichero):
+   ```bash
+   kubectl apply -f deploy/kubernetes/namespace.yaml
+   kubectl -n oauth2 create secret generic oauth2-db --from-literal=password="$(openssl rand -hex 24)"
+   ```
+4. Despliega:
+   ```bash
+   kubectl apply -k deploy/kubernetes
+   kubectl -n oauth2 rollout status deployment/oauth2-server
+   ```
+5. Expón el servicio `oauth2-server` (puerto 80) con un Ingress con TLS.
+
+Para los pasos 3 y 4 de la instalación, usa como función `db`:
+
+```bash
+db() { kubectl -n oauth2 exec -i deploy/postgres -- psql -v ON_ERROR_STOP=1 -U oauth2 -d oauth2 "$@"; }
+```
+
+---
+
+## 💻 Desarrollo
+
+Requiere Java 21 y Maven 3.9+.
+
+```bash
+docker run -d --name oauth2-dev-db -p 127.0.0.1:5432:5432 \
   -e POSTGRES_DB=oauth2_dev -e POSTGRES_USER=oauth2_user -e POSTGRES_PASSWORD=cambia-esto \
   postgres:15-alpine
 
-# 3. Arrancar el servidor en http://localhost:8080
 SPRING_PROFILES_ACTIVE=dev \
 SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/oauth2_dev \
 SPRING_DATASOURCE_PASSWORD=cambia-esto \
 mvn spring-boot:run
 ```
 
-Flyway crea el esquema al arrancar. No carga usuarios, aplicaciones ni secretos.
-
----
-
-## 🔐 Primeros pasos
-
-No hay credenciales por defecto. Genera el hash BCrypt de una contraseña (pide la contraseña dos veces):
-
-```bash
-htpasswd -nBC 10 "" | tr -d ':\n'
-```
-
-Crea el administrador del servidor, que es un usuario sin aplicación (`application_id` a `NULL`):
-
-```sql
-INSERT INTO usuarios (username, email, password)
-VALUES ('admin', 'admin@example.com', '{bcrypt}<hash>');
-
-INSERT INTO usuario_rol (usuario_id, rol_id)
-SELECT u.id, r.id FROM usuarios u, roles r
-WHERE u.username = 'admin' AND u.application_id IS NULL AND r.name = 'ROLE_ADMIN';
-```
-
----
-
-## 🗄️ Base de datos
-
-La aplicación usa **PostgreSQL** en todos los entornos. El esquema lo gestiona Flyway (`src/main/resources/db/migration`).
-
-Los datos de cada instalación se cargan directamente en la base de datos. **No añadas usuarios, aplicaciones ni secretos a las migraciones.**
+Los datos de cada instalación se cargan en la base de datos. **No añadas usuarios, aplicaciones ni secretos a las migraciones.**
 
 ---
 
@@ -126,78 +252,6 @@ Los datos de cada instalación se cargan directamente en la base de datos. **No 
 | `SIGNING_KEY_FILE` | Fichero con la clave que firma los tokens | /app/keys/signing-key.jwk |
 
 Sin `SIGNING_KEY_FILE` se genera una clave en cada arranque y los tokens anteriores dejan de validar.
-
----
-
-## 🏢 Añadir una nueva aplicación
-
-Las aplicaciones cliente se registran en la tabla `applications`, sin reiniciar el servidor:
-
-```sql
-INSERT INTO applications (name, client_id, client_secret, redirect_uri, description)
-VALUES
-    ('application-1', 'application-1', '{bcrypt}<hash>', 'https://application-1.example.com/oauth/callback', 'Primera aplicación'),
-    ('application-2', 'application-2', '{bcrypt}<hash>', 'https://application-2.example.com/oauth/callback', 'Segunda aplicación');
-```
-
-El secreto se guarda con BCrypt; sin cifrar no se acepta.
-
-Cada usuario pertenece a una sola aplicación (`usuarios.application_id`) y solo puede iniciar sesión en ella.
-
-### Flujo Authorization Code
-
-PKCE con `S256` es obligatorio: sin `code_challenge`, `/oauth2/authorize` responde `invalid_request`. El cliente debe generar además un `state` aleatorio, ligarlo al navegador y validarlo en el retorno.
-
-Aunque se renueve el `refresh_token`, a los 30 días del inicio de sesión hay que volver a entrar (`oauth2.max-session-days`).
-
-**1. Genera un `code_verifier` y su `code_challenge`:**
-
-```bash
-CODE_VERIFIER=$(openssl rand -base64 48 | tr '+/' '-_' | tr -d '=\n')
-CODE_CHALLENGE=$(printf %s "$CODE_VERIFIER" | openssl dgst -sha256 -binary | basenc --base64url | tr -d '=\n')
-```
-
-**2. Redirige al usuario a:**
-
-```
-http://localhost:8080/oauth2/authorize?
-  response_type=code&
-  client_id=application-1&
-  redirect_uri=https://application-1.example.com/oauth/callback&
-  scope=openid%20profile%20email&
-  state=texto-aleatorio&
-  code_challenge=CODE_CHALLENGE&
-  code_challenge_method=S256
-```
-
-**3. Tras el login, la aplicación recibe un código en el callback:**
-
-```
-https://application-1.example.com/oauth/callback?code=XYZ123&state=texto-aleatorio
-```
-
-**4. Canjea el código por tokens:**
-
-```bash
-curl -X POST http://localhost:8080/oauth2/token \
-  -u "application-1:secreto-de-application-1" \
-  -d "grant_type=authorization_code" \
-  -d "code=CODIGO_RECIBIDO" \
-  -d "redirect_uri=https://application-1.example.com/oauth/callback" \
-  -d "code_verifier=$CODE_VERIFIER"
-```
-
-**5. Respuesta (tokens):**
-
-```json
-{
-  "access_token": "eyJ...",
-  "token_type": "Bearer",
-  "expires_in": 86400,
-  "refresh_token": "abc...",
-  "scope": "openid profile email"
-}
-```
 
 ---
 
