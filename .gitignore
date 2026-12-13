@@ -105,3 +105,8 @@ Dockerfile*
 !.github/
 .kilo/
 logs/
+
+### Sí se publica: ejemplo de despliegue sin secretos ###
+!deploy/Dockerfile
+!deploy/compose.yaml
+!src/main/resources/application-prod.properties
