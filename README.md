@@ -2,7 +2,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](#-licencia)
 [![Java](https://img.shields.io/badge/java-21-ED8B00?logo=openjdk&logoColor=white)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/spring%20boot-3.5-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
-[![Spring Authorization Server](https://img.shields.io/badge/spring%20authorization%20server-6DB33F?logo=spring&logoColor=white)](https://spring.io/projects/spring-authorization-server)
+[![Spring Authorization Server](https://img.shields.io/badge/spring%20authorization%20server-6DB33F?logo=spring&logoColor=white)](https://docs.spring.io/spring-security/reference/servlet/oauth2/authorization-server/index.html)
 [![PostgreSQL](https://img.shields.io/badge/postgresql-15-blue?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Flyway](https://img.shields.io/badge/flyway-migrations-CC0200?logo=flyway&logoColor=white)](https://flywaydb.org/)
 [![Maven](https://img.shields.io/badge/maven-3.9%2B-C71A36?logo=apachemaven&logoColor=white)](https://maven.apache.org/)
